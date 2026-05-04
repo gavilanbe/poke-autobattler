@@ -1,0 +1,335 @@
+// Pokémon roster — 15 evolution lines, ~40 individual species.
+// Each entry uses the Pokémon Showdown lowercase species ID as key.
+//
+// Mechanic: buying copies of an evolutionary line fills an evolution meter.
+// Stage 1 → 2 costs 2 extra copies; stage 2 → 3 costs 3 extra copies.
+//
+// Rarity controls when a base form first appears in the shop. Evolved
+// forms are not buyable directly — you reach them via merging.
+
+/** @typedef {{name:string,type:string,power:number}} Move */
+/** @typedef {{
+ *   name: string,
+ *   types: string[],
+ *   stats: { hp: number, atk: number, spd: number },
+ *   move: Move,
+ *   evolvesTo: string | null,
+ *   stage: 1 | 2 | 3,
+ *   rarity?: 1 | 2 | 3 | 4 | 5,
+ * }} Species */
+
+/** @type {Record<string, Species>} */
+export const SPECIES = {
+  // ── Bug line: weak start, strong payoff ───────────────────────────────
+  caterpie:    { name: 'Caterpie',   types: ['bug'],            stats: { hp: 35, atk: 18, spd: 35 }, move: { name: 'Tackle',      type: 'normal', power: 18 }, evolvesTo: 'metapod',    stage: 1, rarity: 1 },
+  metapod:     { name: 'Metapod',    types: ['bug'],            stats: { hp: 60, atk: 22, spd: 25 }, move: { name: 'Harden',      type: 'normal', power: 12 }, evolvesTo: 'butterfree', stage: 2 },
+  butterfree:  { name: 'Butterfree', types: ['bug', 'flying'],  stats: { hp: 75, atk: 50, spd: 70 }, move: { name: 'Bug Buzz',    type: 'bug',    power: 55 }, evolvesTo: null,         stage: 3 },
+
+  // ── Pidgey line ──────────────────────────────────────────────────────
+  pidgey:      { name: 'Pidgey',     types: ['normal', 'flying'], stats: { hp: 40, atk: 28, spd: 50 }, move: { name: 'Quick Attack', type: 'normal', power: 22 }, evolvesTo: 'pidgeotto', stage: 1, rarity: 1 },
+  pidgeotto:   { name: 'Pidgeotto',  types: ['normal', 'flying'], stats: { hp: 60, atk: 45, spd: 65 }, move: { name: 'Wing Attack',  type: 'flying', power: 38 }, evolvesTo: 'pidgeot',  stage: 2 },
+  pidgeot:     { name: 'Pidgeot',    types: ['normal', 'flying'], stats: { hp: 85, atk: 65, spd: 85 }, move: { name: 'Drill Peck',   type: 'flying', power: 60 }, evolvesTo: null,        stage: 3 },
+
+  // ── Rattata line ─────────────────────────────────────────────────────
+  rattata:     { name: 'Rattata',    types: ['normal'],         stats: { hp: 38, atk: 30, spd: 55 }, move: { name: 'Bite',        type: 'dark',   power: 22 }, evolvesTo: 'raticate',   stage: 1, rarity: 1 },
+  raticate:    { name: 'Raticate',   types: ['normal'],         stats: { hp: 65, atk: 55, spd: 75 }, move: { name: 'Hyper Fang',  type: 'normal', power: 50 }, evolvesTo: null,         stage: 2 },
+
+  // ── Magikarp → Gyarados (huge payoff) ────────────────────────────────
+  magikarp:    { name: 'Magikarp',   types: ['water'],          stats: { hp: 30, atk: 8,  spd: 50 }, move: { name: 'Splash',      type: 'normal', power: 5  }, evolvesTo: 'gyarados',   stage: 1, rarity: 1 },
+  gyarados:    { name: 'Gyarados',   types: ['water', 'flying'], stats: { hp: 95, atk: 80, spd: 70 }, move: { name: 'Hydro Pump', type: 'water',  power: 75 }, evolvesTo: null,         stage: 3 },
+
+  // ── Bulbasaur line ───────────────────────────────────────────────────
+  bulbasaur:   { name: 'Bulbasaur',  types: ['grass', 'poison'], stats: { hp: 45, atk: 32, spd: 45 }, move: { name: 'Vine Whip',   type: 'grass',  power: 28 }, evolvesTo: 'ivysaur',  stage: 1, rarity: 2 },
+  ivysaur:     { name: 'Ivysaur',    types: ['grass', 'poison'], stats: { hp: 60, atk: 48, spd: 60 }, move: { name: 'Razor Leaf',  type: 'grass',  power: 42 }, evolvesTo: 'venusaur', stage: 2 },
+  venusaur:    { name: 'Venusaur',   types: ['grass', 'poison'], stats: { hp: 85, atk: 70, spd: 80 }, move: { name: 'Solar Beam',  type: 'grass',  power: 65 }, evolvesTo: null,        stage: 3 },
+
+  // ── Charmander line ──────────────────────────────────────────────────
+  charmander:  { name: 'Charmander', types: ['fire'],           stats: { hp: 40, atk: 35, spd: 55 }, move: { name: 'Ember',       type: 'fire',   power: 28 }, evolvesTo: 'charmeleon', stage: 1, rarity: 2 },
+  charmeleon:  { name: 'Charmeleon', types: ['fire'],           stats: { hp: 60, atk: 52, spd: 70 }, move: { name: 'Flame Wheel', type: 'fire',   power: 45 }, evolvesTo: 'charizard',  stage: 2 },
+  charizard:   { name: 'Charizard',  types: ['fire', 'flying'], stats: { hp: 85, atk: 75, spd: 85 }, move: { name: 'Flamethrower', type: 'fire',  power: 68 }, evolvesTo: null,         stage: 3 },
+
+  // ── Squirtle line ────────────────────────────────────────────────────
+  squirtle:    { name: 'Squirtle',   types: ['water'],          stats: { hp: 45, atk: 32, spd: 40 }, move: { name: 'Water Gun',   type: 'water',  power: 28 }, evolvesTo: 'wartortle',  stage: 1, rarity: 2 },
+  wartortle:   { name: 'Wartortle',  types: ['water'],          stats: { hp: 65, atk: 48, spd: 55 }, move: { name: 'Bubble Beam', type: 'water',  power: 42 }, evolvesTo: 'blastoise',  stage: 2 },
+  blastoise:   { name: 'Blastoise',  types: ['water'],          stats: { hp: 90, atk: 70, spd: 70 }, move: { name: 'Hydro Pump',  type: 'water',  power: 65 }, evolvesTo: null,         stage: 3 },
+
+  // ── Pikachu line ─────────────────────────────────────────────────────
+  pikachu:     { name: 'Pikachu',    types: ['electric'],       stats: { hp: 40, atk: 38, spd: 75 }, move: { name: 'Thunder Shock', type: 'electric', power: 30 }, evolvesTo: 'raichu', stage: 1, rarity: 2 },
+  raichu:      { name: 'Raichu',     types: ['electric'],       stats: { hp: 70, atk: 65, spd: 90 }, move: { name: 'Thunderbolt',   type: 'electric', power: 60 }, evolvesTo: null,     stage: 2 },
+
+  // ── Vulpix line ──────────────────────────────────────────────────────
+  vulpix:      { name: 'Vulpix',     types: ['fire'],           stats: { hp: 42, atk: 30, spd: 60 }, move: { name: 'Ember',       type: 'fire',   power: 26 }, evolvesTo: 'ninetales',  stage: 1, rarity: 2 },
+  ninetales:   { name: 'Ninetales',  types: ['fire'],           stats: { hp: 75, atk: 55, spd: 85 }, move: { name: 'Fire Blast',  type: 'fire',   power: 62 }, evolvesTo: null,         stage: 2 },
+
+  // ── Geodude line ─────────────────────────────────────────────────────
+  geodude:     { name: 'Geodude',    types: ['rock', 'ground'], stats: { hp: 50, atk: 38, spd: 25 }, move: { name: 'Rock Throw',  type: 'rock',   power: 30 }, evolvesTo: 'graveler',   stage: 1, rarity: 2 },
+  graveler:    { name: 'Graveler',   types: ['rock', 'ground'], stats: { hp: 70, atk: 55, spd: 35 }, move: { name: 'Magnitude',   type: 'ground', power: 48 }, evolvesTo: 'golem',      stage: 2 },
+  golem:       { name: 'Golem',      types: ['rock', 'ground'], stats: { hp: 95, atk: 75, spd: 50 }, move: { name: 'Earthquake',  type: 'ground', power: 70 }, evolvesTo: null,         stage: 3 },
+
+  // ── Machop line ──────────────────────────────────────────────────────
+  machop:      { name: 'Machop',     types: ['fighting'],       stats: { hp: 50, atk: 40, spd: 40 }, move: { name: 'Karate Chop', type: 'fighting', power: 30 }, evolvesTo: 'machoke',  stage: 1, rarity: 2 },
+  machoke:     { name: 'Machoke',    types: ['fighting'],       stats: { hp: 70, atk: 58, spd: 50 }, move: { name: 'Cross Chop',  type: 'fighting', power: 48 }, evolvesTo: 'machamp',  stage: 2 },
+  machamp:     { name: 'Machamp',    types: ['fighting'],       stats: { hp: 95, atk: 80, spd: 60 }, move: { name: 'Dynamic Punch', type: 'fighting', power: 70 }, evolvesTo: null,     stage: 3 },
+
+  // ── Sandshrew line ───────────────────────────────────────────────────
+  sandshrew:   { name: 'Sandshrew',  types: ['ground'],         stats: { hp: 50, atk: 38, spd: 40 }, move: { name: 'Sand Attack', type: 'ground', power: 26 }, evolvesTo: 'sandslash', stage: 1, rarity: 3 },
+  sandslash:   { name: 'Sandslash',  types: ['ground'],         stats: { hp: 75, atk: 60, spd: 65 }, move: { name: 'Slash',       type: 'normal', power: 50 }, evolvesTo: null,         stage: 2 },
+
+  // ── Abra line ────────────────────────────────────────────────────────
+  abra:        { name: 'Abra',       types: ['psychic'],        stats: { hp: 25, atk: 25, spd: 90 }, move: { name: 'Confusion',   type: 'psychic', power: 28 }, evolvesTo: 'kadabra',   stage: 1, rarity: 3 },
+  kadabra:     { name: 'Kadabra',    types: ['psychic'],        stats: { hp: 45, atk: 50, spd: 105 }, move: { name: 'Psybeam',    type: 'psychic', power: 48 }, evolvesTo: 'alakazam',  stage: 2 },
+  alakazam:    { name: 'Alakazam',   types: ['psychic'],        stats: { hp: 65, atk: 75, spd: 120 }, move: { name: 'Psychic',    type: 'psychic', power: 70 }, evolvesTo: null,        stage: 3 },
+
+  // ── Gastly line ──────────────────────────────────────────────────────
+  gastly:      { name: 'Gastly',     types: ['ghost', 'poison'], stats: { hp: 30, atk: 35, spd: 80 }, move: { name: 'Lick',       type: 'ghost',  power: 25 }, evolvesTo: 'haunter',   stage: 1, rarity: 3 },
+  haunter:     { name: 'Haunter',    types: ['ghost', 'poison'], stats: { hp: 50, atk: 55, spd: 95 }, move: { name: 'Shadow Ball', type: 'ghost', power: 48 }, evolvesTo: 'gengar',    stage: 2 },
+  gengar:      { name: 'Gengar',     types: ['ghost', 'poison'], stats: { hp: 70, atk: 80, spd: 110 }, move: { name: 'Shadow Ball', type: 'ghost', power: 70 }, evolvesTo: null,        stage: 3 },
+
+  // ── Eevee → Vaporeon (single branch) ────────────────────────────────
+  eevee:       { name: 'Eevee',      types: ['normal'],         stats: { hp: 55, atk: 35, spd: 55 }, move: { name: 'Tackle',      type: 'normal', power: 26 }, evolvesTo: 'vaporeon',   stage: 1, rarity: 3 },
+  vaporeon:    { name: 'Vaporeon',   types: ['water'],          stats: { hp: 100, atk: 60, spd: 65 }, move: { name: 'Surf',       type: 'water',  power: 60 }, evolvesTo: null,         stage: 2 },
+
+  // ── Standalones (no evolution) ──────────────────────────────────────
+  onix:        { name: 'Onix',       types: ['rock', 'ground'], stats: { hp: 80, atk: 45, spd: 70 }, move: { name: 'Rock Slide',  type: 'rock',   power: 50 }, evolvesTo: null,         stage: 1, rarity: 4 },
+  snorlax:     { name: 'Snorlax',    types: ['normal'],         stats: { hp: 110, atk: 70, spd: 30 }, move: { name: 'Body Slam',  type: 'normal', power: 60 }, evolvesTo: null,         stage: 1, rarity: 4 },
+  lapras:      { name: 'Lapras',     types: ['water', 'ice'],   stats: { hp: 95, atk: 60, spd: 60 }, move: { name: 'Ice Beam',    type: 'ice',    power: 60 }, evolvesTo: null,         stage: 1, rarity: 4 },
+
+  // ── Dratini line (legendary) ─────────────────────────────────────────
+  dratini:     { name: 'Dratini',    types: ['dragon'],         stats: { hp: 50, atk: 38, spd: 60 }, move: { name: 'Wrap',        type: 'normal', power: 25 }, evolvesTo: 'dragonair',  stage: 1, rarity: 5 },
+  dragonair:   { name: 'Dragonair',  types: ['dragon'],         stats: { hp: 70, atk: 55, spd: 75 }, move: { name: 'Dragon Rage', type: 'dragon', power: 50 }, evolvesTo: 'dragonite',  stage: 2 },
+  dragonite:   { name: 'Dragonite',  types: ['dragon', 'flying'], stats: { hp: 100, atk: 90, spd: 80 }, move: { name: 'Outrage',  type: 'dragon', power: 75 }, evolvesTo: null,         stage: 3 },
+
+  // ── Gen 2 mirror pool ────────────────────────────────────────────────
+  chikorita:   { name: 'Chikorita',  types: ['grass'],          stats: { hp: 45, atk: 31, spd: 43 }, move: { name: 'Vine Whip',   type: 'grass', power: 27 }, evolvesTo: 'bayleef',    stage: 1, rarity: 2 },
+  bayleef:     { name: 'Bayleef',    types: ['grass'],          stats: { hp: 62, atk: 47, spd: 56 }, move: { name: 'Razor Leaf',  type: 'grass', power: 42 }, evolvesTo: 'meganium',   stage: 2 },
+  meganium:    { name: 'Meganium',   types: ['grass'],          stats: { hp: 88, atk: 68, spd: 78 }, move: { name: 'Petal Dance', type: 'grass', power: 64 }, evolvesTo: null,         stage: 3 },
+  cyndaquil:   { name: 'Cyndaquil',  types: ['fire'],           stats: { hp: 39, atk: 36, spd: 58 }, move: { name: 'Ember',       type: 'fire', power: 28 }, evolvesTo: 'quilava',     stage: 1, rarity: 2 },
+  quilava:     { name: 'Quilava',    types: ['fire'],           stats: { hp: 58, atk: 53, spd: 72 }, move: { name: 'Flame Wheel', type: 'fire', power: 45 }, evolvesTo: 'typhlosion',  stage: 2 },
+  typhlosion:  { name: 'Typhlosion', types: ['fire'],           stats: { hp: 84, atk: 76, spd: 87 }, move: { name: 'Eruption',    type: 'fire', power: 68 }, evolvesTo: null,         stage: 3 },
+  totodile:    { name: 'Totodile',   types: ['water'],          stats: { hp: 45, atk: 34, spd: 42 }, move: { name: 'Water Gun',   type: 'water', power: 28 }, evolvesTo: 'croconaw',   stage: 1, rarity: 2 },
+  croconaw:    { name: 'Croconaw',   types: ['water'],          stats: { hp: 66, atk: 51, spd: 56 }, move: { name: 'Bubble Beam', type: 'water', power: 42 }, evolvesTo: 'feraligatr', stage: 2 },
+  feraligatr:  { name: 'Feraligatr', types: ['water'],          stats: { hp: 91, atk: 73, spd: 72 }, move: { name: 'Aqua Tail',   type: 'water', power: 65 }, evolvesTo: null,         stage: 3 },
+  sentret:     { name: 'Sentret',    types: ['normal'],         stats: { hp: 38, atk: 29, spd: 54 }, move: { name: 'Quick Attack', type: 'normal', power: 22 }, evolvesTo: 'furret',    stage: 1, rarity: 1 },
+  furret:      { name: 'Furret',     types: ['normal'],         stats: { hp: 66, atk: 54, spd: 76 }, move: { name: 'Slam',        type: 'normal', power: 50 }, evolvesTo: null,         stage: 2 },
+  hoothoot:    { name: 'Hoothoot',   types: ['normal', 'flying'], stats: { hp: 40, atk: 27, spd: 50 }, move: { name: 'Peck',      type: 'flying', power: 22 }, evolvesTo: 'noctowl',    stage: 1, rarity: 1 },
+  noctowl:     { name: 'Noctowl',    types: ['normal', 'flying'], stats: { hp: 86, atk: 56, spd: 70 }, move: { name: 'Air Slash', type: 'flying', power: 58 }, evolvesTo: null,         stage: 2 },
+  mareep:      { name: 'Mareep',     types: ['electric'],       stats: { hp: 42, atk: 37, spd: 60 }, move: { name: 'Thunder Shock', type: 'electric', power: 30 }, evolvesTo: 'flaaffy', stage: 1, rarity: 2 },
+  flaaffy:     { name: 'Flaaffy',    types: ['electric'],       stats: { hp: 64, atk: 54, spd: 69 }, move: { name: 'Spark',       type: 'electric', power: 45 }, evolvesTo: 'ampharos', stage: 2 },
+  ampharos:    { name: 'Ampharos',   types: ['electric'],       stats: { hp: 88, atk: 76, spd: 84 }, move: { name: 'Thunderbolt', type: 'electric', power: 64 }, evolvesTo: null,       stage: 3 },
+  wooper:      { name: 'Wooper',     types: ['water', 'ground'], stats: { hp: 52, atk: 37, spd: 30 }, move: { name: 'Mud Shot',   type: 'ground', power: 29 }, evolvesTo: 'quagsire',   stage: 1, rarity: 3 },
+  quagsire:    { name: 'Quagsire',   types: ['water', 'ground'], stats: { hp: 92, atk: 64, spd: 52 }, move: { name: 'Earth Power', type: 'ground', power: 62 }, evolvesTo: null,        stage: 2 },
+  larvitar:    { name: 'Larvitar',   types: ['rock', 'ground'], stats: { hp: 52, atk: 39, spd: 58 }, move: { name: 'Rock Throw',  type: 'rock', power: 30 }, evolvesTo: 'pupitar',      stage: 1, rarity: 5 },
+  pupitar:     { name: 'Pupitar',    types: ['rock', 'ground'], stats: { hp: 72, atk: 58, spd: 72 }, move: { name: 'Rock Slide',  type: 'rock', power: 50 }, evolvesTo: 'tyranitar',    stage: 2 },
+  tyranitar:   { name: 'Tyranitar',  types: ['rock', 'dark'],   stats: { hp: 102, atk: 90, spd: 82 }, move: { name: 'Stone Edge', type: 'rock', power: 75 }, evolvesTo: null,           stage: 3 },
+
+  // ── Gen 3 mirror pool ────────────────────────────────────────────────
+  treecko:     { name: 'Treecko',    types: ['grass'],          stats: { hp: 40, atk: 33, spd: 58 }, move: { name: 'Absorb',      type: 'grass', power: 27 }, evolvesTo: 'grovyle',    stage: 1, rarity: 2 },
+  grovyle:     { name: 'Grovyle',    types: ['grass'],          stats: { hp: 58, atk: 50, spd: 76 }, move: { name: 'Leaf Blade',  type: 'grass', power: 45 }, evolvesTo: 'sceptile',   stage: 2 },
+  sceptile:    { name: 'Sceptile',   types: ['grass'],          stats: { hp: 82, atk: 72, spd: 96 }, move: { name: 'Leaf Storm',  type: 'grass', power: 68 }, evolvesTo: null,         stage: 3 },
+  torchic:     { name: 'Torchic',    types: ['fire'],           stats: { hp: 42, atk: 35, spd: 50 }, move: { name: 'Ember',       type: 'fire', power: 28 }, evolvesTo: 'combusken',   stage: 1, rarity: 2 },
+  combusken:   { name: 'Combusken',  types: ['fire', 'fighting'], stats: { hp: 62, atk: 54, spd: 66 }, move: { name: 'Double Kick', type: 'fighting', power: 44 }, evolvesTo: 'blaziken', stage: 2 },
+  blaziken:    { name: 'Blaziken',   types: ['fire', 'fighting'], stats: { hp: 86, atk: 82, spd: 84 }, move: { name: 'Blaze Kick', type: 'fire', power: 68 }, evolvesTo: null,          stage: 3 },
+  mudkip:      { name: 'Mudkip',     types: ['water'],          stats: { hp: 46, atk: 34, spd: 40 }, move: { name: 'Water Gun',   type: 'water', power: 28 }, evolvesTo: 'marshtomp',  stage: 1, rarity: 2 },
+  marshtomp:   { name: 'Marshtomp',  types: ['water', 'ground'], stats: { hp: 68, atk: 51, spd: 55 }, move: { name: 'Mud Shot',   type: 'ground', power: 43 }, evolvesTo: 'swampert',   stage: 2 },
+  swampert:    { name: 'Swampert',   types: ['water', 'ground'], stats: { hp: 94, atk: 74, spd: 70 }, move: { name: 'Muddy Water', type: 'water', power: 66 }, evolvesTo: null,         stage: 3 },
+  zigzagoon:   { name: 'Zigzagoon',  types: ['normal'],         stats: { hp: 38, atk: 29, spd: 55 }, move: { name: 'Headbutt',    type: 'normal', power: 22 }, evolvesTo: 'linoone',    stage: 1, rarity: 1 },
+  linoone:     { name: 'Linoone',    types: ['normal'],         stats: { hp: 64, atk: 54, spd: 82 }, move: { name: 'Slash',       type: 'normal', power: 50 }, evolvesTo: null,         stage: 2 },
+  taillow:     { name: 'Taillow',    types: ['normal', 'flying'], stats: { hp: 38, atk: 29, spd: 54 }, move: { name: 'Wing Attack', type: 'flying', power: 24 }, evolvesTo: 'swellow', stage: 1, rarity: 1 },
+  swellow:     { name: 'Swellow',    types: ['normal', 'flying'], stats: { hp: 72, atk: 62, spd: 94 }, move: { name: 'Aerial Ace', type: 'flying', power: 58 }, evolvesTo: null,        stage: 2 },
+  ralts:       { name: 'Ralts',      types: ['psychic', 'fairy'], stats: { hp: 28, atk: 25, spd: 82 }, move: { name: 'Confusion', type: 'psychic', power: 28 }, evolvesTo: 'kirlia',    stage: 1, rarity: 3 },
+  kirlia:      { name: 'Kirlia',     types: ['psychic', 'fairy'], stats: { hp: 48, atk: 50, spd: 96 }, move: { name: 'Psybeam',   type: 'psychic', power: 48 }, evolvesTo: 'gardevoir', stage: 2 },
+  gardevoir:   { name: 'Gardevoir',  types: ['psychic', 'fairy'], stats: { hp: 70, atk: 76, spd: 112 }, move: { name: 'Psychic',  type: 'psychic', power: 70 }, evolvesTo: null,       stage: 3 },
+  trapinch:    { name: 'Trapinch',   types: ['ground'],         stats: { hp: 50, atk: 39, spd: 45 }, move: { name: 'Mud Shot',    type: 'ground', power: 30 }, evolvesTo: 'vibrava',   stage: 1, rarity: 5 },
+  vibrava:     { name: 'Vibrava',    types: ['ground', 'dragon'], stats: { hp: 70, atk: 58, spd: 76 }, move: { name: 'Dragon Breath', type: 'dragon', power: 50 }, evolvesTo: 'flygon', stage: 2 },
+  flygon:      { name: 'Flygon',     types: ['ground', 'dragon'], stats: { hp: 96, atk: 86, spd: 90 }, move: { name: 'Earthquake', type: 'ground', power: 72 }, evolvesTo: null,       stage: 3 },
+
+  // ── Gen 4 mirror pool ────────────────────────────────────────────────
+  turtwig:     { name: 'Turtwig',    types: ['grass'],          stats: { hp: 48, atk: 33, spd: 38 }, move: { name: 'Razor Leaf',  type: 'grass', power: 28 }, evolvesTo: 'grotle',      stage: 1, rarity: 2 },
+  grotle:      { name: 'Grotle',     types: ['grass'],          stats: { hp: 68, atk: 51, spd: 52 }, move: { name: 'Seed Bomb',   type: 'grass', power: 43 }, evolvesTo: 'torterra',    stage: 2 },
+  torterra:    { name: 'Torterra',   types: ['grass', 'ground'], stats: { hp: 96, atk: 76, spd: 66 }, move: { name: 'Wood Hammer', type: 'grass', power: 66 }, evolvesTo: null,        stage: 3 },
+  chimchar:    { name: 'Chimchar',   types: ['fire'],           stats: { hp: 39, atk: 35, spd: 58 }, move: { name: 'Ember',       type: 'fire', power: 28 }, evolvesTo: 'monferno',    stage: 1, rarity: 2 },
+  monferno:    { name: 'Monferno',   types: ['fire', 'fighting'], stats: { hp: 60, atk: 53, spd: 72 }, move: { name: 'Mach Punch', type: 'fighting', power: 44 }, evolvesTo: 'infernape', stage: 2 },
+  infernape:   { name: 'Infernape',  types: ['fire', 'fighting'], stats: { hp: 84, atk: 80, spd: 94 }, move: { name: 'Flare Blitz', type: 'fire', power: 68 }, evolvesTo: null,        stage: 3 },
+  piplup:      { name: 'Piplup',     types: ['water'],          stats: { hp: 45, atk: 32, spd: 42 }, move: { name: 'Water Gun',   type: 'water', power: 28 }, evolvesTo: 'prinplup',    stage: 1, rarity: 2 },
+  prinplup:    { name: 'Prinplup',   types: ['water'],          stats: { hp: 65, atk: 49, spd: 58 }, move: { name: 'Bubble Beam', type: 'water', power: 42 }, evolvesTo: 'empoleon',    stage: 2 },
+  empoleon:    { name: 'Empoleon',   types: ['water', 'steel'], stats: { hp: 90, atk: 71, spd: 72 }, move: { name: 'Surf',        type: 'water', power: 65 }, evolvesTo: null,         stage: 3 },
+  bidoof:      { name: 'Bidoof',     types: ['normal'],         stats: { hp: 40, atk: 29, spd: 52 }, move: { name: 'Tackle',      type: 'normal', power: 22 }, evolvesTo: 'bibarel',    stage: 1, rarity: 1 },
+  bibarel:     { name: 'Bibarel',    types: ['normal', 'water'], stats: { hp: 68, atk: 55, spd: 72 }, move: { name: 'Headbutt',   type: 'normal', power: 50 }, evolvesTo: null,         stage: 2 },
+  starly:      { name: 'Starly',     types: ['normal', 'flying'], stats: { hp: 39, atk: 29, spd: 54 }, move: { name: 'Quick Attack', type: 'normal', power: 22 }, evolvesTo: 'staravia', stage: 1, rarity: 1 },
+  staravia:    { name: 'Staravia',   types: ['normal', 'flying'], stats: { hp: 60, atk: 48, spd: 68 }, move: { name: 'Wing Attack', type: 'flying', power: 40 }, evolvesTo: 'staraptor', stage: 2 },
+  staraptor:   { name: 'Staraptor',  types: ['normal', 'flying'], stats: { hp: 86, atk: 76, spd: 88 }, move: { name: 'Brave Bird', type: 'flying', power: 66 }, evolvesTo: null,        stage: 3 },
+  shinx:       { name: 'Shinx',      types: ['electric'],       stats: { hp: 42, atk: 38, spd: 60 }, move: { name: 'Spark',       type: 'electric', power: 30 }, evolvesTo: 'luxio',    stage: 1, rarity: 2 },
+  luxio:       { name: 'Luxio',      types: ['electric'],       stats: { hp: 64, atk: 56, spd: 72 }, move: { name: 'Thunder Fang', type: 'electric', power: 46 }, evolvesTo: 'luxray',  stage: 2 },
+  luxray:      { name: 'Luxray',     types: ['electric'],       stats: { hp: 90, atk: 82, spd: 86 }, move: { name: 'Wild Charge', type: 'electric', power: 66 }, evolvesTo: null,       stage: 3 },
+  gible:       { name: 'Gible',      types: ['dragon', 'ground'], stats: { hp: 52, atk: 40, spd: 58 }, move: { name: 'Dragon Rage', type: 'dragon', power: 30 }, evolvesTo: 'gabite',  stage: 1, rarity: 5 },
+  gabite:      { name: 'Gabite',     types: ['dragon', 'ground'], stats: { hp: 74, atk: 61, spd: 78 }, move: { name: 'Dragon Claw', type: 'dragon', power: 51 }, evolvesTo: 'garchomp', stage: 2 },
+  garchomp:    { name: 'Garchomp',   types: ['dragon', 'ground'], stats: { hp: 104, atk: 90, spd: 90 }, move: { name: 'Earthquake', type: 'ground', power: 74 }, evolvesTo: null,       stage: 3 },
+
+  // ── Gen 5 mirror pool ────────────────────────────────────────────────
+  snivy:       { name: 'Snivy',      types: ['grass'],          stats: { hp: 42, atk: 32, spd: 58 }, move: { name: 'Vine Whip',   type: 'grass', power: 27 }, evolvesTo: 'servine',     stage: 1, rarity: 2 },
+  servine:     { name: 'Servine',    types: ['grass'],          stats: { hp: 60, atk: 49, spd: 76 }, move: { name: 'Leaf Blade',  type: 'grass', power: 44 }, evolvesTo: 'serperior',   stage: 2 },
+  serperior:   { name: 'Serperior',  types: ['grass'],          stats: { hp: 84, atk: 70, spd: 98 }, move: { name: 'Leaf Storm',  type: 'grass', power: 68 }, evolvesTo: null,         stage: 3 },
+  tepig:       { name: 'Tepig',      types: ['fire'],           stats: { hp: 48, atk: 35, spd: 38 }, move: { name: 'Ember',       type: 'fire', power: 28 }, evolvesTo: 'pignite',     stage: 1, rarity: 2 },
+  pignite:     { name: 'Pignite',    types: ['fire', 'fighting'], stats: { hp: 70, atk: 54, spd: 54 }, move: { name: 'Arm Thrust', type: 'fighting', power: 43 }, evolvesTo: 'emboar', stage: 2 },
+  emboar:      { name: 'Emboar',     types: ['fire', 'fighting'], stats: { hp: 102, atk: 82, spd: 70 }, move: { name: 'Heat Crash', type: 'fire', power: 66 }, evolvesTo: null,         stage: 3 },
+  oshawott:    { name: 'Oshawott',   types: ['water'],          stats: { hp: 45, atk: 33, spd: 42 }, move: { name: 'Water Gun',   type: 'water', power: 28 }, evolvesTo: 'dewott',      stage: 1, rarity: 2 },
+  dewott:      { name: 'Dewott',     types: ['water'],          stats: { hp: 65, atk: 51, spd: 60 }, move: { name: 'Aqua Jet',    type: 'water', power: 43 }, evolvesTo: 'samurott',    stage: 2 },
+  samurott:    { name: 'Samurott',   types: ['water'],          stats: { hp: 92, atk: 74, spd: 74 }, move: { name: 'Razor Shell', type: 'water', power: 66 }, evolvesTo: null,         stage: 3 },
+  patrat:      { name: 'Patrat',     types: ['normal'],         stats: { hp: 38, atk: 29, spd: 54 }, move: { name: 'Bite',        type: 'dark', power: 22 }, evolvesTo: 'watchog',      stage: 1, rarity: 1 },
+  watchog:     { name: 'Watchog',    types: ['normal'],         stats: { hp: 64, atk: 55, spd: 76 }, move: { name: 'Retaliate',   type: 'normal', power: 50 }, evolvesTo: null,        stage: 2 },
+  pidove:      { name: 'Pidove',     types: ['normal', 'flying'], stats: { hp: 40, atk: 28, spd: 50 }, move: { name: 'Air Cutter', type: 'flying', power: 23 }, evolvesTo: 'tranquill', stage: 1, rarity: 1 },
+  tranquill:   { name: 'Tranquill',  types: ['normal', 'flying'], stats: { hp: 60, atk: 46, spd: 66 }, move: { name: 'Air Slash', type: 'flying', power: 40 }, evolvesTo: 'unfezant',   stage: 2 },
+  unfezant:    { name: 'Unfezant',   types: ['normal', 'flying'], stats: { hp: 85, atk: 74, spd: 86 }, move: { name: 'Sky Attack', type: 'flying', power: 65 }, evolvesTo: null,        stage: 3 },
+  blitzle:     { name: 'Blitzle',    types: ['electric'],       stats: { hp: 40, atk: 38, spd: 74 }, move: { name: 'Spark',       type: 'electric', power: 30 }, evolvesTo: 'zebstrika', stage: 1, rarity: 2 },
+  zebstrika:   { name: 'Zebstrika',  types: ['electric'],       stats: { hp: 76, atk: 75, spd: 98 }, move: { name: 'Wild Charge', type: 'electric', power: 64 }, evolvesTo: null,       stage: 2 },
+  axew:        { name: 'Axew',       types: ['dragon'],         stats: { hp: 50, atk: 40, spd: 58 }, move: { name: 'Dragon Rage', type: 'dragon', power: 30 }, evolvesTo: 'fraxure',    stage: 1, rarity: 5 },
+  fraxure:     { name: 'Fraxure',    types: ['dragon'],         stats: { hp: 72, atk: 62, spd: 78 }, move: { name: 'Dragon Claw', type: 'dragon', power: 52 }, evolvesTo: 'haxorus',    stage: 2 },
+  haxorus:     { name: 'Haxorus',    types: ['dragon'],         stats: { hp: 100, atk: 92, spd: 90 }, move: { name: 'Outrage',    type: 'dragon', power: 74 }, evolvesTo: null,        stage: 3 },
+};
+
+// Sprite URL helpers — Pokémon Showdown CDN
+export const ANIMATED_FRONT = (id) => `https://play.pokemonshowdown.com/sprites/gen5ani/${id}.gif`;
+export const ANIMATED_BACK  = (id) => `https://play.pokemonshowdown.com/sprites/gen5ani-back/${id}.gif`;
+export const STATIC_FRONT   = (id) => `https://play.pokemonshowdown.com/sprites/gen5/${id}.png`;
+
+/**
+ * Pokémon mini icon (PC-box style) via the official spritesheet.
+ * Showdown ships a single big sheet keyed by "icon index".
+ * We use a CSS background-image trick: each icon is 40x30 at offset (col*-40, row*-30).
+ * @returns {string} URL of the icon sheet
+ */
+export const ICONS_SHEET = 'https://play.pokemonshowdown.com/sprites/pokemonicons-sheet.png';
+
+/**
+ * Default shop cost (uniform — rarity controls availability, not price).
+ */
+export const SHOP_COST = 3;
+
+export const ONLINE_TRAINERS = [
+  { id: 'red', name: 'Red', sprite: 'red', generation: 1, region: 'Kanto', label: 'Gen 1' },
+  { id: 'ethan', name: 'Ethan', sprite: 'ethan', generation: 2, region: 'Johto', label: 'Gen 2' },
+  { id: 'brendan', name: 'Brendan', sprite: 'brendan', generation: 3, region: 'Hoenn', label: 'Gen 3' },
+  { id: 'lucas', name: 'Lucas', sprite: 'lucas', generation: 4, region: 'Sinnoh', label: 'Gen 4' },
+  { id: 'hilbert', name: 'Hilbert', sprite: 'hilbert', generation: 5, region: 'Unova', label: 'Gen 5' },
+];
+
+export const ONLINE_TRAINER_BY_ID = Object.fromEntries(ONLINE_TRAINERS.map((trainer) => [trainer.id, trainer]));
+
+export const GENERATION_BASE_SPECIES = {
+  0: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'vulpix', 'geodude', 'machop', 'sandshrew', 'abra', 'gastly', 'eevee', 'onix', 'snorlax', 'lapras', 'dratini'],
+  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'geodude', 'machop', 'abra', 'dratini'],
+  2: ['sentret', 'hoothoot', 'chikorita', 'cyndaquil', 'totodile', 'mareep', 'wooper', 'larvitar'],
+  3: ['zigzagoon', 'taillow', 'treecko', 'torchic', 'mudkip', 'ralts', 'trapinch'],
+  4: ['bidoof', 'starly', 'turtwig', 'chimchar', 'piplup', 'shinx', 'gible'],
+  5: ['patrat', 'pidove', 'snivy', 'tepig', 'oshawott', 'blitzle', 'axew'],
+};
+
+const STARTER_PACK_BLUEPRINTS = {
+  garden: {
+    id: 'garden',
+    name: 'Jardín',
+    tagline: 'Seguro y de desgaste',
+    plan: 'El plan verde aguanta, cura el tempo de la partida y escala sin depender de un golpe perfecto.',
+  },
+  tide: {
+    id: 'tide',
+    name: 'Marea',
+    tagline: 'Riesgo con payoff',
+    plan: 'El plan azul acepta un arranque irregular a cambio de picos fuertes cuando llegan las primeras evoluciones.',
+  },
+  dojo: {
+    id: 'dojo',
+    name: 'Dojo',
+    tagline: 'Tempo directo',
+    plan: 'El plan rojo presiona pronto, castiga bancos lentos y compra tiempo antes de que salgan las rarezas.',
+  },
+};
+
+export const GENERATION_STARTER_PACKS = {
+  1: {
+    garden: ['bulbasaur', 'caterpie'],
+    tide: ['squirtle', 'magikarp'],
+    dojo: ['machop', 'rattata'],
+  },
+  2: {
+    garden: ['chikorita', 'hoothoot'],
+    tide: ['totodile', 'wooper'],
+    dojo: ['cyndaquil', 'sentret'],
+  },
+  3: {
+    garden: ['treecko', 'taillow'],
+    tide: ['mudkip', 'zigzagoon'],
+    dojo: ['torchic', 'ralts'],
+  },
+  4: {
+    garden: ['turtwig', 'starly'],
+    tide: ['piplup', 'shinx'],
+    dojo: ['chimchar', 'bidoof'],
+  },
+  5: {
+    garden: ['snivy', 'pidove'],
+    tide: ['oshawott', 'blitzle'],
+    dojo: ['tepig', 'patrat'],
+  },
+};
+
+export function starterPacksForGeneration(generation = 1) {
+  const packs = GENERATION_STARTER_PACKS[generation] ?? GENERATION_STARTER_PACKS[1];
+  return Object.values(STARTER_PACK_BLUEPRINTS).map((pack) => ({
+    ...pack,
+    pokemon: [...(packs[pack.id] ?? packs.garden)],
+  }));
+}
+
+/**
+ * Returns the pool of base-form species available in the shop for a given round.
+ * Higher-rarity species become more common as the run progresses.
+ * @param {number} round - 1-indexed
+ * @param {number} generation - generation-specific pool, defaults to Kanto
+ * @returns {string[]} weighted pool of species IDs (duplicates = higher prob)
+ */
+export function shopPool(round, generation = 0) {
+  /** weight per rarity for each round bracket */
+  const weights = {
+    1: { 1: 7, 2: 2, 3: 0, 4: 0, 5: 0 },
+    2: { 1: 6, 2: 4, 3: 0, 4: 0, 5: 0 },
+    3: { 1: 5, 2: 4, 3: 2, 4: 0, 5: 0 },
+    4: { 1: 3, 2: 5, 3: 3, 4: 0, 5: 0 },
+    5: { 1: 2, 2: 5, 3: 4, 4: 1, 5: 0 },
+    6: { 1: 1, 2: 4, 3: 4, 4: 2, 5: 0 },
+    7: { 1: 1, 2: 3, 3: 4, 4: 3, 5: 1 },
+    8: { 1: 1, 2: 2, 3: 4, 4: 3, 5: 2 },
+    9: { 1: 1, 2: 1, 3: 4, 4: 3, 5: 3 },
+  };
+  const w = weights[Math.min(round, 9)] ?? weights[9];
+  const generationPool = new Set(GENERATION_BASE_SPECIES[generation] ?? GENERATION_BASE_SPECIES[0]);
+  const pool = [];
+  for (const [id, sp] of Object.entries(SPECIES)) {
+    if (!sp.rarity) continue; // only base forms with explicit rarity are shop-eligible
+    if (!generationPool.has(id)) continue;
+    const repeat = w[sp.rarity] ?? 0;
+    for (let i = 0; i < repeat; i++) pool.push(id);
+  }
+  return pool;
+}
+
+/**
+ * All shop-eligible (base form) species IDs.
+ */
+export const BASE_SPECIES_IDS = [...GENERATION_BASE_SPECIES[0]];
+
+export function evolutionRequirement(speciesId) {
+  const species = SPECIES[speciesId];
+  const toSpecies = species?.evolvesTo ? SPECIES[species.evolvesTo] : null;
+  if (!species || !toSpecies) return 0;
+  return Math.max(2, toSpecies.stage);
+}
+
+export function isEvolutionAncestor(ancestorId, speciesId) {
+  let cur = ancestorId;
+  while (cur) {
+    if (cur === speciesId) return true;
+    cur = SPECIES[cur]?.evolvesTo ?? null;
+  }
+  return false;
+}
