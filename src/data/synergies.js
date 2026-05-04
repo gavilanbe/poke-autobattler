@@ -42,6 +42,13 @@ export const SYNERGIES = [
     ],
   },
   {
+    type: 'ice',
+    icon: '❄',
+    tiers: [
+      { count: 2, label: '+18% Ataque y +12% Velocidad: castiga Dragón y Volador', apply: (team) => { buffAtk(0.18)(team); buffSpd(0.12)(team); } },
+    ],
+  },
+  {
     type: 'electric',
     icon: '⚡',
     tiers: [
@@ -92,6 +99,13 @@ export const SYNERGIES = [
     tiers: [
       { count: 2, label: '-20% daño recibido', apply: (team) => team.forEach((f) => { f.defense *= 0.8; }) },
       { count: 3, label: '-35% daño recibido', apply: (team) => team.forEach((f) => { f.defense *= 0.65; }) },
+    ],
+  },
+  {
+    type: 'steel',
+    icon: '▣',
+    tiers: [
+      { count: 2, label: '+15% HP y -15% daño recibido: núcleo defensivo', apply: (team) => { buffHp(0.15)(team); team.forEach((f) => { f.defense *= 0.85; }); } },
     ],
   },
   {

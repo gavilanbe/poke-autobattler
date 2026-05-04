@@ -118,6 +118,22 @@ function applySynergiesToTeam(team) {
   return synergies.filter((s) => s.tier);
 }
 
+function applyRoundProgression(trainer, enemy) {
+  const round = Math.max(1, Number(trainer?.round) || 1);
+  if (round <= 1) return;
+  const hpMult = 1 + (round - 1) * 0.04;
+  const atkMult = 1 + (round - 1) * 0.035;
+  const spdMult = 1 + Math.max(0, round - 4) * 0.015;
+  const moveMult = 1 + Math.max(0, round - 5) * 0.02;
+  enemy.forEach((f) => {
+    f.maxHp = Math.round(f.maxHp * hpMult);
+    f.hp = f.maxHp;
+    f.atk = Math.round(f.atk * atkMult);
+    f.spd = Math.round(f.spd * spdMult);
+    f.move.power = Math.round(f.move.power * moveMult);
+  });
+}
+
 function applyLeaderRule(trainer, enemy, _player, events) {
   const rule = trainer?.rule;
   if (!rule) return;
@@ -285,6 +301,7 @@ export function simulateRealtime(playerSlots, enemySlots, trainer = null, option
 
   /** @type {any[]} */
   const events = [];
+  applyRoundProgression(trainer, enemy);
   applyLeaderRule(trainer, enemy, player, events);
   applyBadgeRewards(options.badges ?? [], player, enemy, events);
   applyTeamStartAbilities(player, enemy, events);
