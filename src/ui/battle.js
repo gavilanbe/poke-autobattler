@@ -77,6 +77,9 @@ export function renderBattle() {
   const result = rivalSetup?.serverBattle ?? simulateRealtime(playerSlots, enemySlots, trainer, {
     seed: currentBattleSeed(),
     badges: state.mode === 'rival' ? [] : state.badges,
+    ranked: rivalSetup?.player?.trainerId
+      ? { player: rivalSetup.player, enemy: rivalSetup.enemy }
+      : null,
   });
 
   const root = el('div', { class: 'rt-battle-view' });
@@ -1400,7 +1403,7 @@ function rivalResultPlayerCard(player, idx, income, hpLost) {
     income ? el('div', { class: 'rival-result-metrics' }, [
       el('span', {}, ['Oro']),
       el('strong', {}, [`+${income.total}`]),
-      el('em', {}, [`base ${income.base} · int ${income.interest}`]),
+      el('em', {}, [`base ${income.base} · int ${income.interest}${income.perkBonus ? ` · perk ${income.perkBonus > 0 ? '+' : ''}${income.perkBonus}` : ''}`]),
     ]) : null,
   ]);
 }

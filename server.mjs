@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ITEMS } from './src/data/items.js';
 import { TMS } from './src/data/tms.js';
 import { ONLINE_TRAINER_BY_ID, ONLINE_TRAINERS, SPECIES, shopPool, starterPacksForGeneration } from './src/data/pokemon.js';
+import { adjustRankedDamage, adjustRankedIncome } from './src/data/ranked.js';
 import { simulateRealtime } from './src/game/battle-realtime.js';
 import { createRng } from './src/game/rng.js';
 
@@ -441,7 +442,7 @@ function resolveBattle(room) {
     const b = queue[i + 1];
 
     if (!b) {
-      const income = incomeFor(a, 'bye', room.round, 0);
+      const income = adjustRankedIncome(a, incomeFor(a, 'bye', room.round, 0), 'bye', room.round);
       a.results[room.round - 1] = 'bye';
       a.gold += income.total;
       a.ready = false;
@@ -452,7 +453,11 @@ function resolveBattle(room) {
     }
 
     const seed = `${room.seed}:round-${room.round}:duel-${a.index}-${b.index}`;
-    const battle = simulateRealtime(battleSlots(a), battleSlots(b), duelTrainer(room, b, playerLabel(b)), { seed, badges: [] });
+    const battle = simulateRealtime(battleSlots(a), battleSlots(b), duelTrainer(room, b, playerLabel(b)), {
+      seed,
+      badges: [],
+      ranked: { player: a, enemy: b },
+    });
     const winnerIndex =
       battle.winner === 'player' ? a.index :
       battle.winner === 'enemy' ? b.index :
@@ -460,12 +465,12 @@ function resolveBattle(room) {
     const keyA = duelResultKey(winnerIndex, a.index);
     const keyB = duelResultKey(winnerIndex, b.index);
     const hpLost = emptyRoundArray(room, 0);
-    if (winnerIndex === a.index) hpLost[b.index] = rivalDamage(room.round, battle.survivors?.player ?? 1);
-    if (winnerIndex === b.index) hpLost[a.index] = rivalDamage(room.round, battle.survivors?.enemy ?? 1);
+    if (winnerIndex === a.index) hpLost[b.index] = adjustRankedDamage(b, rivalDamage(room.round, battle.survivors?.player ?? 1), keyB);
+    if (winnerIndex === b.index) hpLost[a.index] = adjustRankedDamage(a, rivalDamage(room.round, battle.survivors?.enemy ?? 1), keyA);
 
     const income = emptyRoundArray(room);
-    income[a.index] = incomeFor(a, keyA, room.round, battle.playerBonusGold ?? battle.bonusGold ?? 0);
-    income[b.index] = incomeFor(b, keyB, room.round, battle.enemyBonusGold ?? 0);
+    income[a.index] = adjustRankedIncome(a, incomeFor(a, keyA, room.round, battle.playerBonusGold ?? battle.bonusGold ?? 0), keyA, room.round);
+    income[b.index] = adjustRankedIncome(b, incomeFor(b, keyB, room.round, battle.enemyBonusGold ?? 0), keyB, room.round);
 
     [a, b].forEach((player) => {
       const resultKey = player.index === a.index ? keyA : keyB;

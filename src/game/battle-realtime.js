@@ -10,6 +10,7 @@ import { effectiveness } from '../data/types.js';
 import { laneRole } from '../data/lanes.js';
 import { abilityForSpecies } from '../data/abilities.js';
 import { BADGES_BY_ID } from '../data/badges.js';
+import { applyRankedBattlePerk } from '../data/ranked.js';
 import { createRng } from './rng.js';
 
 const MAX_ROUNDS = 30;
@@ -120,6 +121,7 @@ function applySynergiesToTeam(team) {
 
 function applyRoundProgression(trainer, enemy) {
   const round = Math.max(1, Number(trainer?.round) || 1);
+  if (String(trainer?.rule?.id ?? '').startsWith('rival_link')) return;
   if (round <= 1) return;
   const hpMult = 1 + (round - 1) * 0.04;
   const atkMult = 1 + (round - 1) * 0.035;
@@ -301,6 +303,8 @@ export function simulateRealtime(playerSlots, enemySlots, trainer = null, option
 
   /** @type {any[]} */
   const events = [];
+  applyRankedBattlePerk(options.ranked?.player, player, events, 'player');
+  applyRankedBattlePerk(options.ranked?.enemy, enemy, events, 'enemy');
   applyRoundProgression(trainer, enemy);
   applyLeaderRule(trainer, enemy, player, events);
   applyBadgeRewards(options.badges ?? [], player, enemy, events);

@@ -1,6 +1,7 @@
 import { el, miniIcon } from './components.js';
 import { enterRivalTurn, getRivalContext, returnToTitle, startOnlineRoom } from '../state.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
+import { rankedProfileForTrainer } from '../data/ranked.js';
 import { playSfx } from '../audio/music.js';
 
 export function renderRivalHandoff() {
@@ -261,6 +262,7 @@ function rivalPlayerPill(player, idx, active, roomStatus = 'local') {
   const status = isEmpty
     ? 'slot abierto'
     : onlinePlayerStatus(player, roomStatus);
+  const profile = player?.trainerId ? rankedProfileForTrainer(player.trainerId) : null;
   return el('div', { class: `rival-player-pill ${active ? 'active' : ''} ${player?.ready ? 'ready' : ''} ${isEmpty ? 'empty' : ''}` }, [
     isEmpty
       ? el('div', { class: 'rival-empty-avatar' }, ['+'])
@@ -268,7 +270,7 @@ function rivalPlayerPill(player, idx, active, roomStatus = 'local') {
     el('div', {}, [
       el('span', {}, [`J${idx + 1}`]),
       el('strong', {}, [isEmpty ? 'Libre' : player.name]),
-      el('em', {}, [isEmpty ? status : `Gen ${player.generation ?? 1} · HP ${player.hp}/12 · ${status}`]),
+      el('em', {}, [isEmpty ? status : `${profile ? `${profile.name} · ` : ''}Gen ${player.generation ?? 1} · HP ${player.hp}/12 · ${status}`]),
     ]),
   ]);
 }

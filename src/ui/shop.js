@@ -43,6 +43,7 @@ import { TMS_BY_ID } from '../data/tms.js';
 import { laneRole } from '../data/lanes.js';
 import { openTutorial } from './tutorial.js';
 import { BADGES_BY_ID } from '../data/badges.js';
+import { rankedProfileForTrainer } from '../data/ranked.js';
 import { playSfx } from '../audio/music.js';
 
 export function renderPlay() {
@@ -1258,6 +1259,8 @@ function renderAdvancedShelf(trainer) {
 function renderRivalRulesPanel() {
   const rival = state.rival;
   const isOnline = rival?.transport === 'online';
+  const player = currentRivalPlayer();
+  const profile = player?.trainerId ? rankedProfileForTrainer(player.trainerId) : null;
   return el('section', { class: 'rival-rules-panel' }, [
     el('div', { class: 'prep-section-title' }, [
       el('span', {}, ['REGLAS RIVAL LINK']),
@@ -1268,6 +1271,7 @@ function renderRivalRulesPanel() {
       rivalRule('Emparejamiento', isOnline ? 'El server cruza a los jugadores vivos; si hay impares, uno descansa.' : 'Rojo se muestra abajo, Azul arriba. La simulación usa ambos equipos guardados.'),
       rivalRule('Daño por derrota', 'Pierdes HP según supervivientes del rival. Empates no quitan vida.'),
       rivalRule('Serie corta', `Gana quien tenga más HP/victorias tras ${rival?.maxRounds ?? 5} rondas.`),
+      rivalRule('Perk ranked', profile ? `${profile.name}: ${profile.short}. Tiene ventaja y coste.` : 'Solo en salas online con protagonistas únicos.'),
     ]),
   ]);
 }

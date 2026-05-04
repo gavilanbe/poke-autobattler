@@ -8,6 +8,7 @@ import { TMS, TMS_BY_ID, tmMove } from './data/tms.js';
 import { MAX_ROUND, trainersForGeneration } from './data/trainers.js';
 import { effectiveness } from './data/types.js';
 import { badgeChoicesForRound, BADGES_BY_ID } from './data/badges.js';
+import { adjustRankedDamage, adjustRankedIncome } from './data/ranked.js';
 import { createRng } from './game/rng.js';
 
 const STARTING_GOLD = 5;
@@ -1583,8 +1584,8 @@ export function endRivalBattle(result) {
     winnerIndex == null ? 'draw' : winnerIndex === 1 ? 'win' : 'lose',
   ];
   const hpLost = [0, 0];
-  if (winnerIndex === 0) hpLost[1] = rivalDamage(rival.round, result.survivors?.player ?? 1);
-  if (winnerIndex === 1) hpLost[0] = rivalDamage(rival.round, result.survivors?.enemy ?? 1);
+  if (winnerIndex === 0) hpLost[1] = adjustRankedDamage(p2, rivalDamage(rival.round, result.survivors?.player ?? 1), keys[1]);
+  if (winnerIndex === 1) hpLost[0] = adjustRankedDamage(p1, rivalDamage(rival.round, result.survivors?.enemy ?? 1), keys[0]);
 
   [p1, p2].forEach((player, idx) => {
     player.hp = Math.max(0, player.hp - hpLost[idx]);
@@ -1599,7 +1600,7 @@ export function endRivalBattle(result) {
     result.enemyBonusGold ?? 0,
   ];
   const income = [p1, p2].map((player, idx) =>
-    rivalIncomeFor(player, keys[idx], rival.round, player.streak, bonuses[idx]));
+    adjustRankedIncome(player, rivalIncomeFor(player, keys[idx], rival.round, player.streak, bonuses[idx]), keys[idx], rival.round));
   [p1, p2].forEach((player, idx) => {
     player.gold += income[idx].total;
   });

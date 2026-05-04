@@ -1195,6 +1195,33 @@ button:focus-visible,
   font-size: 10px;
 }
 
+.online-trainer-choice small,
+.online-trainer-choice em {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: normal;
+  text-align: center;
+}
+
+.online-trainer-choice small {
+  padding: 2px 5px;
+  border: 1px solid rgba(26,26,26,0.42);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.62);
+  color: var(--pkm-blue-dk);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.online-trainer-choice em {
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.15;
+}
+
 .online-trainer-status {
   min-height: 30px;
   display: flex;
@@ -9671,6 +9698,10 @@ body:has(.rt-battle-view) {
   .online-trainer-choice img {
     width: 36px;
     height: 36px;
+  }
+
+  .online-trainer-choice em {
+    display: none;
   }
 
   .online-note,

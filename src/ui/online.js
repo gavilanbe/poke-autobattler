@@ -3,12 +3,14 @@ import { createOnlineRoom, getRivalContext, joinOnlineRoom, nextOnlineRound, ret
 import { getOnlineServerUrl, previewRoom, setOnlineServerUrl } from '../net/online.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
 import { ONLINE_TRAINERS } from '../data/pokemon.js';
+import { rankedProfileForTrainer } from '../data/ranked.js';
 import { playSfx } from '../audio/music.js';
 
 export function renderOnlineLobby() {
   let selectedTrainerId = ONLINE_TRAINERS[0].id;
   let takenTrainerIds = new Set();
   let previewSeq = 0;
+  let roomStatusPrefix = '';
   const serverInput = el('input', {
     class: 'online-input',
     value: getOnlineServerUrl(),
@@ -28,8 +30,9 @@ export function renderOnlineLobby() {
     spellcheck: false,
   });
   let joinButton = null;
-  const trainerStatus = el('div', { class: 'online-trainer-status' }, ['Elige protagonista. En una sala, cada uno es único.']);
+  const trainerStatus = el('div', { class: 'online-trainer-status' }, []);
   const trainerButtons = ONLINE_TRAINERS.map((trainer) => {
+    const profile = rankedProfileForTrainer(trainer.id);
     const button = el('button', {
       class: `online-trainer-choice ${trainer.id === selectedTrainerId ? 'selected' : ''}`,
       onClick: () => {
@@ -47,6 +50,8 @@ export function renderOnlineLobby() {
       el('img', { class: 'pixel', src: TRAINER_SPRITE(trainer.sprite), alt: trainer.name }),
       el('strong', {}, [trainer.name]),
       el('span', {}, [`${trainer.label} · ${trainer.region}`]),
+      el('small', { class: 'online-trainer-perk' }, [profile.name]),
+      el('em', { class: 'online-trainer-tradeoff' }, [profile.short]),
     ]);
     return button;
   });
@@ -57,6 +62,12 @@ export function renderOnlineLobby() {
 
   function firstOpenTrainerId() {
     return ONLINE_TRAINERS.find((trainer) => !takenTrainerIds.has(trainer.id))?.id ?? null;
+  }
+
+  function updateTrainerStatus() {
+    const trainer = ONLINE_TRAINERS.find((t) => t.id === selectedTrainerId) ?? ONLINE_TRAINERS[0];
+    const profile = rankedProfileForTrainer(trainer.id);
+    trainerStatus.textContent = `${roomStatusPrefix}${roomStatusPrefix ? ' · ' : ''}${profile.name}: ${profile.upside} Coste: ${profile.downside}`;
   }
 
   function refreshTrainerChoices() {
@@ -81,6 +92,7 @@ export function renderOnlineLobby() {
     });
 
     if (joinButton) joinButton.disabled = roomCode().length === 5 && (!firstOpenTrainerId() || takenTrainerIds.has(selectedTrainerId));
+    updateTrainerStatus();
   }
 
   async function refreshRoomPreview() {
@@ -89,7 +101,7 @@ export function renderOnlineLobby() {
     codeInput.value = code;
     if (code.length !== 5) {
       takenTrainerIds = new Set();
-      trainerStatus.textContent = 'Elige protagonista. En una sala, cada uno es único.';
+      roomStatusPrefix = 'Elige protagonista único';
       refreshTrainerChoices();
       return;
     }
@@ -100,14 +112,14 @@ export function renderOnlineLobby() {
       if (seq !== previewSeq) return;
       takenTrainerIds = new Set(data.room?.takenTrainerIds ?? []);
       const names = (data.room?.players ?? []).map((player) => player.name).join(', ');
-      trainerStatus.textContent = names
+      roomStatusPrefix = names
         ? `Ocupados en ${code}: ${names}.`
         : `Sala ${code} lista.`;
       refreshTrainerChoices();
     } catch (error) {
       if (seq !== previewSeq) return;
       takenTrainerIds = new Set();
-      trainerStatus.textContent = `No veo esa sala todavía (${error.message}).`;
+      roomStatusPrefix = `No veo esa sala todavía (${error.message}).`;
       refreshTrainerChoices();
     }
   }
@@ -150,6 +162,7 @@ export function renderOnlineLobby() {
   };
 
   joinButton = el('button', { class: 'btn btn-blue btn-lg', onClick: join }, ['UNIRSE']);
+  roomStatusPrefix = 'Elige protagonista único';
   refreshTrainerChoices();
 
   const lobby = el('div', { class: 'online-screen' }, [
@@ -266,7 +279,7 @@ function onlineResultPlayer(player, idx, duel) {
     income ? el('div', { class: 'rival-result-metrics' }, [
       el('span', {}, ['Oro']),
       el('strong', {}, [`+${income.total}`]),
-      el('em', {}, [`base ${income.base} · int ${income.interest}`]),
+      el('em', {}, [`base ${income.base} · int ${income.interest}${income.perkBonus ? ` · perk ${income.perkBonus > 0 ? '+' : ''}${income.perkBonus}` : ''}`]),
     ]) : null,
   ]);
 }
