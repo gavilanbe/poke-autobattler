@@ -380,6 +380,38 @@ Object.assign(SPECIES, {
   volcarona:   { name: 'Volcarona',  types: ['bug', 'fire'],    stats: { hp: 100, atk: 88, spd: 100 }, move: { name: 'Fiery Dance', type: 'fire', power: 70 }, evolvesTo: null,         stage: 2 },
 });
 
+// Kanto shop lines: the Gen 1 route needs the same draftable counter arcs as
+// later regions, not only canonical boss-only species.
+Object.assign(SPECIES, {
+  oddish:      { name: 'Oddish',     types: ['grass', 'poison'], stats: { hp: 45, atk: 30, spd: 35 }, move: { name: 'Absorb',      type: 'grass',  power: 26 }, evolvesTo: 'gloom',      stage: 1, rarity: 1 },
+  gloom:       { name: 'Gloom',      types: ['grass', 'poison'], stats: { hp: 65, atk: 50, spd: 45 }, move: { name: 'Acid',        type: 'poison', power: 42 }, evolvesTo: 'vileplume',  stage: 2 },
+  vileplume:   { name: 'Vileplume',  types: ['grass', 'poison'], stats: { hp: 88, atk: 72, spd: 55 }, move: { name: 'Petal Dance', type: 'grass',  power: 62 }, evolvesTo: null,         stage: 3 },
+  bellsprout:  { name: 'Bellsprout', types: ['grass', 'poison'], stats: { hp: 42, atk: 34, spd: 38 }, move: { name: 'Vine Whip',   type: 'grass',  power: 28 }, evolvesTo: 'weepinbell', stage: 1, rarity: 2 },
+  weepinbell:  { name: 'Weepinbell', types: ['grass', 'poison'], stats: { hp: 64, atk: 52, spd: 52 }, move: { name: 'Razor Leaf',  type: 'grass',  power: 44 }, evolvesTo: 'victreebel', stage: 2 },
+  victreebel:  { name: 'Victreebel', types: ['grass', 'poison'], stats: { hp: 84, atk: 74, spd: 72 }, move: { name: 'Leaf Blade',  type: 'grass',  power: 62 }, evolvesTo: null,         stage: 3 },
+  voltorb:     { name: 'Voltorb',    types: ['electric'],       stats: { hp: 38, atk: 34, spd: 85 }, move: { name: 'Spark',       type: 'electric', power: 30 }, evolvesTo: 'electrode', stage: 1, rarity: 2 },
+  electrode:   { name: 'Electrode',  types: ['electric'],       stats: { hp: 74, atk: 62, spd: 125 }, move: { name: 'Thunderbolt', type: 'electric', power: 60 }, evolvesTo: null,       stage: 2 },
+  diglett:     { name: 'Diglett',    types: ['ground'],         stats: { hp: 35, atk: 36, spd: 90 }, move: { name: 'Dig',         type: 'ground', power: 34 }, evolvesTo: 'dugtrio',    stage: 1, rarity: 2 },
+  dugtrio:     { name: 'Dugtrio',    types: ['ground'],         stats: { hp: 65, atk: 65, spd: 100 }, move: { name: 'Earth Power', type: 'ground', power: 58 }, evolvesTo: null,         stage: 2 },
+  staryu:      { name: 'Staryu',     types: ['water'],          stats: { hp: 45, atk: 40, spd: 85 }, move: { name: 'Water Gun',   type: 'water',  power: 32 }, evolvesTo: 'starmie',    stage: 1, rarity: 3 },
+  starmie:     { name: 'Starmie',    types: ['water', 'psychic'], stats: { hp: 70, atk: 65, spd: 110 }, move: { name: 'Bubble Beam', type: 'water', power: 58 }, evolvesTo: null,       stage: 2 },
+  koffing:     { name: 'Koffing',    types: ['poison'],         stats: { hp: 50, atk: 40, spd: 35 }, move: { name: 'Smog',        type: 'poison', power: 28 }, evolvesTo: 'weezing',    stage: 1, rarity: 3 },
+  weezing:     { name: 'Weezing',    types: ['poison'],         stats: { hp: 84, atk: 74, spd: 60 }, move: { name: 'Sludge Bomb', type: 'poison', power: 60 }, evolvesTo: null,         stage: 2 },
+  grimer:      { name: 'Grimer',     types: ['poison'],         stats: { hp: 60, atk: 44, spd: 25 }, move: { name: 'Sludge',      type: 'poison', power: 34 }, evolvesTo: 'muk',        stage: 1, rarity: 2 },
+  muk:         { name: 'Muk',        types: ['poison'],         stats: { hp: 98, atk: 72, spd: 45 }, move: { name: 'Sludge Bomb', type: 'poison', power: 58 }, evolvesTo: null,         stage: 2 },
+  poliwag:     { name: 'Poliwag',    types: ['water'],          stats: { hp: 40, atk: 28, spd: 65 }, move: { name: 'Bubble',      type: 'water',  power: 26 }, evolvesTo: 'poliwhirl',  stage: 1, rarity: 3 },
+  poliwhirl:   { name: 'Poliwhirl',  types: ['water'],          stats: { hp: 68, atk: 50, spd: 72 }, move: { name: 'Water Pulse', type: 'water',  power: 44 }, evolvesTo: 'poliwrath',  stage: 2 },
+  poliwrath:   { name: 'Poliwrath',  types: ['water', 'fighting'], stats: { hp: 96, atk: 74, spd: 70 }, move: { name: 'Submission', type: 'fighting', power: 60 }, evolvesTo: null,     stage: 3 },
+  shellder:    { name: 'Shellder',   types: ['water'],          stats: { hp: 42, atk: 36, spd: 40 }, move: { name: 'Icicle Spear', type: 'ice',   power: 32 }, evolvesTo: 'cloyster',   stage: 1, rarity: 4 },
+  cloyster:    { name: 'Cloyster',   types: ['water', 'ice'],   stats: { hp: 92, atk: 76, spd: 70 }, move: { name: 'Aurora Beam', type: 'ice',    power: 64 }, evolvesTo: null,         stage: 2 },
+  growlithe:   { name: 'Growlithe',  types: ['fire'],           stats: { hp: 55, atk: 42, spd: 60 }, move: { name: 'Ember',       type: 'fire',   power: 30 }, evolvesTo: 'arcanine',   stage: 1, rarity: 4 },
+  arcanine:    { name: 'Arcanine',   types: ['fire'],           stats: { hp: 96, atk: 80, spd: 86 }, move: { name: 'Flamethrower', type: 'fire',  power: 66 }, evolvesTo: null,         stage: 2 },
+  magnemite:   { name: 'Magnemite',  types: ['electric', 'steel'], stats: { hp: 42, atk: 42, spd: 45 }, move: { name: 'Thunder Shock', type: 'electric', power: 30 }, evolvesTo: 'magneton', stage: 1, rarity: 3 },
+  magneton:    { name: 'Magneton',   types: ['electric', 'steel'], stats: { hp: 74, atk: 70, spd: 70 }, move: { name: 'Thunderbolt', type: 'electric', power: 58 }, evolvesTo: null,     stage: 2 },
+  rhyhorn:     { name: 'Rhyhorn',    types: ['ground', 'rock'], stats: { hp: 80, atk: 55, spd: 35 }, move: { name: 'Rock Blast',  type: 'rock',   power: 44 }, evolvesTo: 'rhydon',     stage: 1, rarity: 4 },
+  rhydon:      { name: 'Rhydon',     types: ['ground', 'rock'], stats: { hp: 104, atk: 84, spd: 45 }, move: { name: 'Rock Slide', type: 'rock',   power: 64 }, evolvesTo: null,         stage: 2 },
+});
+
 // Sprite URL helpers — Pokémon Showdown CDN
 export const ANIMATED_FRONT = (id) => `https://play.pokemonshowdown.com/sprites/gen5ani/${id}.gif`;
 export const ANIMATED_BACK  = (id) => `https://play.pokemonshowdown.com/sprites/gen5ani-back/${id}.gif`;
@@ -410,7 +442,7 @@ export const ONLINE_TRAINER_BY_ID = Object.fromEntries(ONLINE_TRAINERS.map((trai
 
 export const GENERATION_BASE_SPECIES = {
   0: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'vulpix', 'geodude', 'machop', 'sandshrew', 'abra', 'gastly', 'eevee', 'onix', 'snorlax', 'lapras', 'dratini'],
-  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'geodude', 'machop', 'sandshrew', 'abra', 'gastly', 'dratini'],
+  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'oddish', 'bellsprout', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'voltorb', 'vulpix', 'geodude', 'machop', 'diglett', 'grimer', 'sandshrew', 'abra', 'gastly', 'staryu', 'koffing', 'poliwag', 'magnemite', 'shellder', 'growlithe', 'eevee', 'rhyhorn', 'lapras', 'dratini'],
   2: ['sentret', 'hoothoot', 'spinarak', 'chikorita', 'cyndaquil', 'totodile', 'mareep', 'tyrogue', 'wooper', 'swinub', 'misdreavus', 'larvitar'],
   3: ['zigzagoon', 'taillow', 'lotad', 'treecko', 'torchic', 'mudkip', 'shroomish', 'makuhita', 'electrike', 'numel', 'ralts', 'aron', 'duskull', 'trapinch'],
   4: ['bidoof', 'starly', 'budew', 'turtwig', 'chimchar', 'piplup', 'shinx', 'buizel', 'skorupi', 'bronzor', 'drifloon', 'hippopotas', 'snover', 'riolu', 'gible'],
