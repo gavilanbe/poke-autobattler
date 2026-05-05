@@ -14,6 +14,18 @@
  *   rule?: { id: string, name: string, text: string },
  * }} Trainer */
 
+export const TRAINER_TEAM_SIZE_BY_ROUND = {
+  1: 2,
+  2: 3,
+  3: 3,
+  4: 4,
+  5: 4,
+  6: 5,
+  7: 5,
+  8: 5,
+  9: 5,
+};
+
 /** @type {Trainer[]} */
 export const TRAINERS = [
   {
@@ -25,7 +37,7 @@ export const TRAINERS = [
   {
     round: 2, name: 'Misty', sprite: 'misty', theme: 'water',
     tagline: 'La Sirena de Celeste',
-    team: ['staryu', 'starmie'],
+    team: ['poliwag', 'staryu', 'starmie'],
     rule: { id: 'misty_current', name: 'Corriente', text: 'Sus Agua ganan +15% Vel.' },
   },
   {
@@ -159,14 +171,14 @@ export const TRAINERS_BY_GENERATION = {
     {
       round: 3, name: 'Wattson', sprite: 'wattson', theme: 'electric',
       tagline: 'Central de Malvalona',
-      team: ['voltorb', 'electrike', 'magneton', 'manectric'],
-      itemsByIdx: { 3: 'choice-scarf' },
+      team: ['voltorb', 'electrike', 'manectric'],
+      itemsByIdx: { 2: 'choice-scarf' },
       rule: { id: 'surge_initiative', name: 'Interruptor', text: 'Sus Eléctricos atacan primero.' },
     },
     {
       round: 4, name: 'Flannery', sprite: 'flannery', theme: 'fire',
       tagline: 'Caldera de Lavacalda',
-      team: ['numel', 'slugma', 'combusken', 'camerupt', 'torkoal'],
+      team: ['numel', 'slugma', 'camerupt', 'torkoal'],
       rule: { id: 'blaine_overheat', name: 'Vapor Vivo', text: 'Sus Fuego ganan +18% Ataque.' },
     },
     {
@@ -209,7 +221,7 @@ export const TRAINERS_BY_GENERATION = {
     {
       round: 1, name: 'Roark', sprite: 'roark', theme: 'rock',
       tagline: 'Mina de Pirita',
-      team: ['geodude', 'onix', 'cranidos'],
+      team: ['geodude', 'cranidos'],
       rule: { id: 'rock_wall', name: 'Casco Minero', text: 'Sus Pokémon reciben -12% daño.' },
     },
     {
@@ -221,7 +233,7 @@ export const TRAINERS_BY_GENERATION = {
     {
       round: 3, name: 'Maylene', sprite: 'maylene', theme: 'fighting',
       tagline: 'Dojo de Rocavelo',
-      team: ['meditite', 'machoke', 'riolu', 'lucario'],
+      team: ['meditite', 'riolu', 'lucario'],
       itemsByIdx: { 2: 'choice-scarf' },
       rule: { id: 'sabrina_focus', name: 'Primer Paso', text: 'Su equipo gana crítico y esquiva.' },
     },
@@ -234,14 +246,14 @@ export const TRAINERS_BY_GENERATION = {
     {
       round: 5, name: 'Fantina', sprite: 'fantina', theme: 'ghost',
       tagline: 'Escenario de Corazón',
-      team: ['duskull', 'drifblim', 'haunter', 'gengar', 'mismagius'],
-      itemsByIdx: { 4: 'life-orb' },
+      team: ['duskull', 'drifblim', 'haunter', 'mismagius'],
+      itemsByIdx: { 3: 'life-orb' },
       rule: { id: 'sabrina_focus', name: 'Danza Oscura', text: 'Su equipo gana crítico y esquiva.' },
     },
     {
       round: 6, name: 'Byron', sprite: 'byron', theme: 'steel',
       tagline: 'Forja de Canal',
-      team: ['bronzor', 'steelix', 'bastiodon', 'bronzong'],
+      team: ['bronzor', 'steelix', 'bastiodon', 'magnemite', 'bronzong'],
       itemsByIdx: { 1: 'leftovers', 2: 'choice-band' },
       rule: { id: 'rock_wall', name: 'Pulso de Mina', text: 'Sus Pokémon reciben -12% daño.' },
     },
@@ -304,8 +316,8 @@ export const TRAINERS_BY_GENERATION = {
     {
       round: 6, name: 'Skyla', sprite: 'skyla', theme: 'flying',
       tagline: 'Pista de Loza',
-      team: ['pidove', 'swoobat', 'unfezant', 'swanna'],
-      itemsByIdx: { 2: 'choice-scarf', 3: 'life-orb' },
+      team: ['pidove', 'emolga', 'swoobat', 'unfezant', 'swanna'],
+      itemsByIdx: { 3: 'choice-scarf', 4: 'life-orb' },
       rule: { id: 'lance_champion', name: 'Control Aéreo', text: 'Dragones y Voladores ganan Ataque y Vel.' },
     },
     {
@@ -318,8 +330,8 @@ export const TRAINERS_BY_GENERATION = {
     {
       round: 8, name: 'Drayden', sprite: 'drayden', theme: 'dragon',
       tagline: 'Dragón de Caolín',
-      team: ['axew', 'fraxure', 'druddigon', 'haxorus'],
-      itemsByIdx: { 1: 'eviolite', 3: 'life-orb' },
+      team: ['axew', 'fraxure', 'druddigon', 'zweilous', 'haxorus'],
+      itemsByIdx: { 1: 'eviolite', 4: 'life-orb' },
       rule: { id: 'lance_champion', name: 'Mandíbula Antigua', text: 'Dragones y Voladores ganan Ataque y Vel.' },
     },
     {

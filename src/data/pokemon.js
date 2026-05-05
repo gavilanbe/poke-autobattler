@@ -322,7 +322,7 @@ Object.assign(SPECIES, {
   hariyama:    { name: 'Hariyama',   types: ['fighting'],       stats: { hp: 112, atk: 78, spd: 48 }, move: { name: 'Vital Throw', type: 'fighting', power: 62 }, evolvesTo: null,       stage: 2 },
   electrike:   { name: 'Electrike',  types: ['electric'],       stats: { hp: 45, atk: 42, spd: 70 }, move: { name: 'Spark',       type: 'electric', power: 34 }, evolvesTo: 'manectric', stage: 1, rarity: 2 },
   manectric:   { name: 'Manectric',  types: ['electric'],       stats: { hp: 82, atk: 75, spd: 105 }, move: { name: 'Thunder Fang', type: 'electric', power: 62 }, evolvesTo: null,      stage: 2 },
-  numel:       { name: 'Numel',      types: ['fire', 'ground'], stats: { hp: 60, atk: 48, spd: 35 }, move: { name: 'Ember',       type: 'fire',   power: 32 }, evolvesTo: 'camerupt',   stage: 1, rarity: 2 },
+  numel:       { name: 'Numel',      types: ['fire', 'ground'], stats: { hp: 60, atk: 48, spd: 35 }, move: { name: 'Mud Shot',    type: 'ground', power: 32 }, evolvesTo: 'camerupt',   stage: 1, rarity: 2 },
   camerupt:    { name: 'Camerupt',   types: ['fire', 'ground'], stats: { hp: 90, atk: 76, spd: 45 }, move: { name: 'Earth Power', type: 'ground', power: 62 }, evolvesTo: null,         stage: 2 },
   aron:        { name: 'Aron',       types: ['steel', 'rock'],  stats: { hp: 46, atk: 38, spd: 30 }, move: { name: 'Metal Claw',  type: 'steel',  power: 30 }, evolvesTo: 'lairon',      stage: 1, rarity: 3 },
   lairon:      { name: 'Lairon',     types: ['steel', 'rock'],  stats: { hp: 72, atk: 58, spd: 42 }, move: { name: 'Iron Head',   type: 'steel',  power: 50 }, evolvesTo: 'aggron',      stage: 2 },
@@ -383,12 +383,12 @@ Object.assign(SPECIES, {
 // Kanto shop lines: the Gen 1 route needs the same draftable counter arcs as
 // later regions, not only canonical boss-only species.
 Object.assign(SPECIES, {
-  oddish:      { name: 'Oddish',     types: ['grass', 'poison'], stats: { hp: 45, atk: 30, spd: 35 }, move: { name: 'Absorb',      type: 'grass',  power: 26 }, evolvesTo: 'gloom',      stage: 1, rarity: 1 },
-  gloom:       { name: 'Gloom',      types: ['grass', 'poison'], stats: { hp: 65, atk: 50, spd: 45 }, move: { name: 'Acid',        type: 'poison', power: 42 }, evolvesTo: 'vileplume',  stage: 2 },
-  vileplume:   { name: 'Vileplume',  types: ['grass', 'poison'], stats: { hp: 88, atk: 72, spd: 55 }, move: { name: 'Petal Dance', type: 'grass',  power: 62 }, evolvesTo: null,         stage: 3 },
-  bellsprout:  { name: 'Bellsprout', types: ['grass', 'poison'], stats: { hp: 42, atk: 34, spd: 38 }, move: { name: 'Vine Whip',   type: 'grass',  power: 28 }, evolvesTo: 'weepinbell', stage: 1, rarity: 2 },
-  weepinbell:  { name: 'Weepinbell', types: ['grass', 'poison'], stats: { hp: 64, atk: 52, spd: 52 }, move: { name: 'Razor Leaf',  type: 'grass',  power: 44 }, evolvesTo: 'victreebel', stage: 2 },
-  victreebel:  { name: 'Victreebel', types: ['grass', 'poison'], stats: { hp: 84, atk: 74, spd: 72 }, move: { name: 'Leaf Blade',  type: 'grass',  power: 62 }, evolvesTo: null,         stage: 3 },
+  oddish:      { name: 'Oddish',     types: ['grass', 'poison'], stats: { hp: 48, atk: 26, spd: 35 }, move: { name: 'Acid',        type: 'poison', power: 24 }, evolvesTo: 'gloom',      stage: 1, rarity: 1 },
+  gloom:       { name: 'Gloom',      types: ['grass', 'poison'], stats: { hp: 70, atk: 46, spd: 45 }, move: { name: 'Acid Spray',  type: 'poison', power: 42 }, evolvesTo: 'vileplume',  stage: 2 },
+  vileplume:   { name: 'Vileplume',  types: ['grass', 'poison'], stats: { hp: 94, atk: 68, spd: 50 }, move: { name: 'Sludge Bloom', type: 'poison', power: 62 }, evolvesTo: null,        stage: 3 },
+  bellsprout:  { name: 'Bellsprout', types: ['grass', 'poison'], stats: { hp: 38, atk: 38, spd: 45 }, move: { name: 'Vine Whip',   type: 'grass',  power: 30 }, evolvesTo: 'weepinbell', stage: 1, rarity: 2 },
+  weepinbell:  { name: 'Weepinbell', types: ['grass', 'poison'], stats: { hp: 58, atk: 58, spd: 62 }, move: { name: 'Razor Leaf',  type: 'grass',  power: 46 }, evolvesTo: 'victreebel', stage: 2 },
+  victreebel:  { name: 'Victreebel', types: ['grass', 'poison'], stats: { hp: 78, atk: 82, spd: 78 }, move: { name: 'Leaf Blade',  type: 'grass',  power: 66 }, evolvesTo: null,         stage: 3 },
   voltorb:     { name: 'Voltorb',    types: ['electric'],       stats: { hp: 38, atk: 34, spd: 85 }, move: { name: 'Spark',       type: 'electric', power: 30 }, evolvesTo: 'electrode', stage: 1, rarity: 2 },
   electrode:   { name: 'Electrode',  types: ['electric'],       stats: { hp: 74, atk: 62, spd: 125 }, move: { name: 'Thunderbolt', type: 'electric', power: 60 }, evolvesTo: null,       stage: 2 },
   diglett:     { name: 'Diglett',    types: ['ground'],         stats: { hp: 35, atk: 36, spd: 90 }, move: { name: 'Dig',         type: 'ground', power: 34 }, evolvesTo: 'dugtrio',    stage: 1, rarity: 2 },
@@ -410,6 +410,56 @@ Object.assign(SPECIES, {
   magneton:    { name: 'Magneton',   types: ['electric', 'steel'], stats: { hp: 74, atk: 70, spd: 70 }, move: { name: 'Thunderbolt', type: 'electric', power: 58 }, evolvesTo: null,     stage: 2 },
   rhyhorn:     { name: 'Rhyhorn',    types: ['ground', 'rock'], stats: { hp: 80, atk: 55, spd: 35 }, move: { name: 'Rock Blast',  type: 'rock',   power: 44 }, evolvesTo: 'rhydon',     stage: 1, rarity: 4 },
   rhydon:      { name: 'Rhydon',     types: ['ground', 'rock'], stats: { hp: 104, atk: 84, spd: 45 }, move: { name: 'Rock Slide', type: 'rock',   power: 64 }, evolvesTo: null,         stage: 2 },
+});
+
+// Ranked parity lines: each regional pool gets enough distinct roles for
+// multiplayer without every generation becoming the same draft.
+Object.assign(SPECIES, {
+  hoppip:      { name: 'Hoppip',     types: ['grass', 'flying'], stats: { hp: 36, atk: 24, spd: 58 }, move: { name: 'Bullet Seed', type: 'grass',  power: 24 }, evolvesTo: 'skiploom',   stage: 1, rarity: 1 },
+  skiploom:    { name: 'Skiploom',   types: ['grass', 'flying'], stats: { hp: 58, atk: 42, spd: 72 }, move: { name: 'Mega Drain',  type: 'grass',  power: 42 }, evolvesTo: 'jumpluff',   stage: 2 },
+  jumpluff:    { name: 'Jumpluff',   types: ['grass', 'flying'], stats: { hp: 82, atk: 62, spd: 105 }, move: { name: 'Seed Bomb',  type: 'grass',  power: 60 }, evolvesTo: null,         stage: 3 },
+  chinchou:    { name: 'Chinchou',   types: ['water', 'electric'], stats: { hp: 55, atk: 34, spd: 52 }, move: { name: 'Spark',     type: 'electric', power: 30 }, evolvesTo: 'lanturn', stage: 1, rarity: 2 },
+  lanturn:     { name: 'Lanturn',    types: ['water', 'electric'], stats: { hp: 104, atk: 66, spd: 67 }, move: { name: 'Discharge', type: 'electric', power: 62 }, evolvesTo: null,     stage: 2 },
+  teddiursa:   { name: 'Teddiursa',  types: ['normal'],         stats: { hp: 48, atk: 40, spd: 44 }, move: { name: 'Fury Swipes', type: 'normal', power: 28 }, evolvesTo: 'ursaring',   stage: 1, rarity: 2 },
+  ursaring:    { name: 'Ursaring',   types: ['normal'],         stats: { hp: 94, atk: 82, spd: 60 }, move: { name: 'Slash',       type: 'normal', power: 62 }, evolvesTo: null,         stage: 2 },
+  murkrow:     { name: 'Murkrow',    types: ['dark', 'flying'], stats: { hp: 62, atk: 62, spd: 92 }, move: { name: 'Night Shade', type: 'dark',   power: 52 }, evolvesTo: null,         stage: 1, rarity: 3 },
+  houndour:    { name: 'Houndour',   types: ['dark', 'fire'],   stats: { hp: 45, atk: 42, spd: 65 }, move: { name: 'Bite',        type: 'dark',   power: 32 }, evolvesTo: 'houndoom',   stage: 1, rarity: 3 },
+  houndoom:    { name: 'Houndoom',   types: ['dark', 'fire'],   stats: { hp: 82, atk: 78, spd: 95 }, move: { name: 'Dark Pulse',  type: 'dark',   power: 64 }, evolvesTo: null,         stage: 2 },
+  phanpy:      { name: 'Phanpy',     types: ['ground'],         stats: { hp: 62, atk: 42, spd: 35 }, move: { name: 'Mud Shot',    type: 'ground', power: 32 }, evolvesTo: 'donphan',    stage: 1, rarity: 2 },
+  donphan:     { name: 'Donphan',    types: ['ground'],         stats: { hp: 98, atk: 80, spd: 55 }, move: { name: 'Earthquake',  type: 'ground', power: 66 }, evolvesTo: null,         stage: 2 },
+  heracross:   { name: 'Heracross',  types: ['bug', 'fighting'], stats: { hp: 86, atk: 84, spd: 78 }, move: { name: 'Megahorn',   type: 'bug',    power: 66 }, evolvesTo: null,         stage: 1, rarity: 4 },
+  sneasel:     { name: 'Sneasel',    types: ['dark', 'ice'],    stats: { hp: 70, atk: 70, spd: 110 }, move: { name: 'Ice Shard',  type: 'ice',    power: 46 }, evolvesTo: null,         stage: 1, rarity: 4 },
+  skarmory:    { name: 'Skarmory',   types: ['steel', 'flying'], stats: { hp: 85, atk: 72, spd: 75 }, move: { name: 'Steel Wing', type: 'steel',  power: 56 }, evolvesTo: null,         stage: 1, rarity: 4 },
+
+  poochyena:   { name: 'Poochyena',  types: ['dark'],           stats: { hp: 38, atk: 32, spd: 50 }, move: { name: 'Bite',        type: 'dark',   power: 26 }, evolvesTo: 'mightyena',  stage: 1, rarity: 1 },
+  mightyena:   { name: 'Mightyena',  types: ['dark'],           stats: { hp: 74, atk: 68, spd: 78 }, move: { name: 'Crunch',      type: 'dark',   power: 58 }, evolvesTo: null,         stage: 2 },
+  wingull:     { name: 'Wingull',    types: ['water', 'flying'], stats: { hp: 38, atk: 28, spd: 72 }, move: { name: 'Wing Attack', type: 'flying', power: 26 }, evolvesTo: 'pelipper',   stage: 1, rarity: 1 },
+  pelipper:    { name: 'Pelipper',   types: ['water', 'flying'], stats: { hp: 78, atk: 62, spd: 70 }, move: { name: 'Water Pulse', type: 'water', power: 54 }, evolvesTo: null,         stage: 2 },
+  nincada:     { name: 'Nincada',    types: ['bug', 'ground'],  stats: { hp: 42, atk: 34, spd: 35 }, move: { name: 'Mud-Slap',    type: 'ground', power: 28 }, evolvesTo: 'ninjask',    stage: 1, rarity: 2 },
+  ninjask:     { name: 'Ninjask',    types: ['bug', 'flying'],  stats: { hp: 70, atk: 68, spd: 118 }, move: { name: 'X-Scissor',  type: 'bug',    power: 58 }, evolvesTo: null,         stage: 2 },
+  meditite:    { name: 'Meditite',   types: ['fighting', 'psychic'], stats: { hp: 50, atk: 45, spd: 60 }, move: { name: 'Force Palm', type: 'fighting', power: 36 }, evolvesTo: 'medicham', stage: 1, rarity: 3 },
+  medicham:    { name: 'Medicham',   types: ['fighting', 'psychic'], stats: { hp: 82, atk: 78, spd: 82 }, move: { name: 'Zen Headbutt', type: 'psychic', power: 62 }, evolvesTo: null,   stage: 2 },
+  swablu:      { name: 'Swablu',     types: ['normal', 'flying'], stats: { hp: 45, atk: 35, spd: 55 }, move: { name: 'Peck',      type: 'flying', power: 28 }, evolvesTo: 'altaria',    stage: 1, rarity: 3 },
+  altaria:     { name: 'Altaria',    types: ['dragon', 'flying'], stats: { hp: 88, atk: 76, spd: 80 }, move: { name: 'Dragon Breath', type: 'dragon', power: 64 }, evolvesTo: null,     stage: 2 },
+  nosepass:    { name: 'Nosepass',   types: ['rock'],           stats: { hp: 76, atk: 48, spd: 35 }, move: { name: 'Rock Throw',  type: 'rock',   power: 36 }, evolvesTo: null,         stage: 1, rarity: 3 },
+  spheal:      { name: 'Spheal',     types: ['ice', 'water'],   stats: { hp: 62, atk: 38, spd: 32 }, move: { name: 'Ice Ball',    type: 'ice',    power: 32 }, evolvesTo: 'sealeo',     stage: 1, rarity: 3 },
+  sealeo:      { name: 'Sealeo',     types: ['ice', 'water'],   stats: { hp: 90, atk: 68, spd: 55 }, move: { name: 'Ice Ball',    type: 'ice',    power: 54 }, evolvesTo: 'walrein',    stage: 2 },
+  walrein:     { name: 'Walrein',    types: ['ice', 'water'],   stats: { hp: 112, atk: 84, spd: 62 }, move: { name: 'Blizzard',   type: 'ice',    power: 70 }, evolvesTo: null,         stage: 3 },
+
+  cherubi:     { name: 'Cherubi',    types: ['grass'],          stats: { hp: 40, atk: 28, spd: 38 }, move: { name: 'Absorb',      type: 'grass',  power: 26 }, evolvesTo: 'cherrim',    stage: 1, rarity: 1 },
+  cherrim:     { name: 'Cherrim',    types: ['grass'],          stats: { hp: 70, atk: 58, spd: 85 }, move: { name: 'Magical Leaf', type: 'grass', power: 46 }, evolvesTo: null,         stage: 2 },
+  shellos:     { name: 'Shellos',    types: ['water'],          stats: { hp: 58, atk: 34, spd: 32 }, move: { name: 'Mud Shot',    type: 'ground', power: 30 }, evolvesTo: 'gastrodon',  stage: 1, rarity: 2 },
+  gastrodon:   { name: 'Gastrodon',  types: ['water', 'ground'], stats: { hp: 102, atk: 72, spd: 45 }, move: { name: 'Muddy Water', type: 'water', power: 62 }, evolvesTo: null,        stage: 2 },
+  cranidos:    { name: 'Cranidos',   types: ['rock'],           stats: { hp: 65, atk: 70, spd: 58 }, move: { name: 'Rock Slide',  type: 'rock',   power: 45 }, evolvesTo: 'rampardos',  stage: 1, rarity: 3 },
+  rampardos:   { name: 'Rampardos',  types: ['rock'],           stats: { hp: 90, atk: 94, spd: 65 }, move: { name: 'Head Smash',  type: 'rock',   power: 70 }, evolvesTo: null,         stage: 2 },
+  shieldon:    { name: 'Shieldon',   types: ['rock', 'steel'],  stats: { hp: 64, atk: 34, spd: 25 }, move: { name: 'Iron Defense', type: 'steel', power: 30 }, evolvesTo: 'bastiodon', stage: 1, rarity: 3 },
+  bastiodon:   { name: 'Bastiodon',  types: ['rock', 'steel'],  stats: { hp: 110, atk: 60, spd: 35 }, move: { name: 'Iron Head',  type: 'steel',  power: 52 }, evolvesTo: null,         stage: 2 },
+  spiritomb:   { name: 'Spiritomb',  types: ['ghost', 'dark'],  stats: { hp: 90, atk: 78, spd: 45 }, move: { name: 'Dark Pulse',  type: 'dark',   power: 60 }, evolvesTo: null,         stage: 1, rarity: 4 },
+
+  deino:       { name: 'Deino',      types: ['dark', 'dragon'], stats: { hp: 52, atk: 40, spd: 45 }, move: { name: 'Bite',        type: 'dark',   power: 32 }, evolvesTo: 'zweilous',   stage: 1, rarity: 5 },
+  zweilous:    { name: 'Zweilous',   types: ['dark', 'dragon'], stats: { hp: 78, atk: 65, spd: 62 }, move: { name: 'Dragon Pulse', type: 'dragon', power: 54 }, evolvesTo: 'hydreigon', stage: 2 },
+  hydreigon:   { name: 'Hydreigon',  types: ['dark', 'dragon'], stats: { hp: 102, atk: 90, spd: 92 }, move: { name: 'Dark Pulse', type: 'dark',   power: 72 }, evolvesTo: null,         stage: 3 },
+  sawk:        { name: 'Sawk',       types: ['fighting'],       stats: { hp: 68, atk: 68, spd: 75 }, move: { name: 'Low Sweep',   type: 'fighting', power: 44 }, evolvesTo: null,      stage: 1, rarity: 2 },
 });
 
 // Sprite URL helpers — Pokémon Showdown CDN
@@ -442,11 +492,11 @@ export const ONLINE_TRAINER_BY_ID = Object.fromEntries(ONLINE_TRAINERS.map((trai
 
 export const GENERATION_BASE_SPECIES = {
   0: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'vulpix', 'geodude', 'machop', 'sandshrew', 'abra', 'gastly', 'eevee', 'onix', 'snorlax', 'lapras', 'dratini'],
-  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'oddish', 'bellsprout', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'voltorb', 'vulpix', 'geodude', 'machop', 'diglett', 'grimer', 'sandshrew', 'abra', 'gastly', 'staryu', 'koffing', 'poliwag', 'magnemite', 'shellder', 'growlithe', 'eevee', 'rhyhorn', 'lapras', 'dratini'],
-  2: ['sentret', 'hoothoot', 'spinarak', 'chikorita', 'cyndaquil', 'totodile', 'mareep', 'tyrogue', 'wooper', 'swinub', 'misdreavus', 'larvitar'],
-  3: ['zigzagoon', 'taillow', 'lotad', 'treecko', 'torchic', 'mudkip', 'shroomish', 'makuhita', 'electrike', 'numel', 'ralts', 'aron', 'duskull', 'trapinch'],
-  4: ['bidoof', 'starly', 'budew', 'turtwig', 'chimchar', 'piplup', 'shinx', 'buizel', 'skorupi', 'bronzor', 'drifloon', 'hippopotas', 'snover', 'riolu', 'gible'],
-  5: ['patrat', 'pidove', 'sewaddle', 'tympole', 'snivy', 'tepig', 'oshawott', 'sandile', 'timburr', 'blitzle', 'darumaka', 'dwebble', 'drilbur', 'joltik', 'litwick', 'vanillite', 'cubchoo', 'axew', 'larvesta'],
+  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'oddish', 'bellsprout', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'voltorb', 'vulpix', 'geodude', 'machop', 'diglett', 'grimer', 'sandshrew', 'abra', 'gastly', 'staryu', 'koffing', 'shellder', 'rhyhorn', 'dratini'],
+  2: ['sentret', 'hoothoot', 'spinarak', 'hoppip', 'chikorita', 'cyndaquil', 'totodile', 'mareep', 'chinchou', 'teddiursa', 'tyrogue', 'wooper', 'phanpy', 'murkrow', 'misdreavus', 'houndour', 'swinub', 'heracross', 'sneasel', 'skarmory', 'larvitar'],
+  3: ['zigzagoon', 'poochyena', 'taillow', 'wingull', 'lotad', 'treecko', 'torchic', 'mudkip', 'shroomish', 'nincada', 'makuhita', 'meditite', 'electrike', 'numel', 'ralts', 'aron', 'nosepass', 'duskull', 'swablu', 'spheal', 'trapinch'],
+  4: ['bidoof', 'starly', 'budew', 'cherubi', 'turtwig', 'chimchar', 'piplup', 'shinx', 'buizel', 'shellos', 'cranidos', 'shieldon', 'skorupi', 'bronzor', 'drifloon', 'spiritomb', 'hippopotas', 'snover', 'riolu', 'gible'],
+  5: ['patrat', 'pidove', 'sewaddle', 'tympole', 'snivy', 'tepig', 'oshawott', 'sandile', 'timburr', 'sawk', 'blitzle', 'darumaka', 'dwebble', 'drilbur', 'joltik', 'litwick', 'vanillite', 'cubchoo', 'axew', 'deino', 'larvesta'],
 };
 
 const STARTER_PACK_BLUEPRINTS = {
