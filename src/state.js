@@ -2,7 +2,7 @@
 // All mutations should go through the helper functions exposed below so
 // the UI layer can subscribe to a coherent stream of changes.
 
-import { BASE_SPECIES_IDS, GENERATION_BASE_SPECIES, ONLINE_TRAINERS, SPECIES, evolutionRequirement, isEvolutionAncestor, shopPool, SHOP_COST, starterPacksForGeneration } from './data/pokemon.js';
+import { ONLINE_TRAINERS, SPECIES, evolutionRequirement, isEvolutionAncestor, shopPool, SHOP_COST, starterPacksForGeneration } from './data/pokemon.js';
 import { ITEMS, ITEMS_BY_ID } from './data/items.js';
 import { TMS, TMS_BY_ID, tmMove } from './data/tms.js';
 import { MAX_ROUND, trainersForGeneration } from './data/trainers.js';
@@ -12,7 +12,10 @@ import { adjustRankedDamage, adjustRankedIncome } from './data/ranked.js';
 import { createRng } from './game/rng.js';
 
 const STARTING_GOLD = 5;
-const STARTING_HP = 12;
+const STARTING_HP = 16;
+const LEAGUE_WIN_HEAL = 2;
+const LEAGUE_LOSS_DAMAGE_CAP = 3;
+const LEAGUE_COMEBACK_BONUS = 3;
 const SHOP_SLOTS = 5;
 const BENCH_SLOTS = 5;
 const RESERVE_SLOTS = 4;
@@ -32,6 +35,7 @@ const LEAGUE_GENERATIONS = ONLINE_TRAINERS.map((trainer) => trainer.generation);
 
 let runRng = createRng('coliseo-boot');
 let onlinePollTimer = null;
+let onlinePollInFlight = false;
 
 export const STARTER_PACKS = starterPacksForGeneration(1);
 
@@ -113,6 +117,7 @@ function loadCheatUnlockedGenerations() {
  *   pendingBadgeChoices: any[],
  *   lastBattle: any | null,
  *   losses: number,
+ *   lossStreak: number,
  * }} GameState */
 
 /** @typedef {{ kind: 'pokemon', id: string, speciesId: string }} ShopPokemon */
@@ -146,6 +151,7 @@ export const state = {
   lastBattle: null,
   results: [], // 'win' | 'lose' | 'draw' per past round, indexed by round-1
   losses: 0,
+  lossStreak: 0,
   rival: null,
   selectedTrainerId: loadSelectedTrainerId(),
   playerTrainer: trainerById(loadSelectedTrainerId()),
@@ -209,7 +215,11 @@ function currentShopGeneration() {
 }
 
 function createShopForRound(round, previousShop = [], locked = false) {
-  const pool = shopPool(round, currentShopGeneration());
+  const pool = shopPool(round, currentShopGeneration(), {
+    trainer: currentTrainer(),
+    bench: state.bench,
+    reserve: state.reserve,
+  });
   return Array.from({ length: SHOP_SLOTS }, (_, i) => {
     if (locked && previousShop?.[i]) return cloneShopSlot(previousShop[i]);
     const roll = random();
@@ -286,6 +296,7 @@ function resetCurrentRunFields() {
   state.lastBattle = null;
   state.results = [];
   state.losses = 0;
+  state.lossStreak = 0;
 }
 
 function syncActiveRivalPlayerFromState(force = false) {
@@ -327,6 +338,7 @@ function loadRivalPlayer(idx) {
   state.pendingBadgeChoices = [];
   state.results = [...player.results];
   state.losses = player.losses;
+  state.lossStreak = 0;
   state.lastBattle = rival.transport === 'online'
     ? onlineDuelForPlayer(idx)?.battle ?? rival.lastDuel?.battle ?? null
     : rival.lastDuel?.battle ?? null;
@@ -389,19 +401,17 @@ function syncOnlineRoom(room, meta = {}) {
     state.streak = me.streak;
     state.results = [...me.results];
     state.losses = me.losses;
+    state.lossStreak = 0;
   }
 }
 
 function onlineSnapshot() {
   return {
-    hp: state.hp,
     gold: state.gold,
     bench: cloneSlots(state.bench, BENCH_SLOTS),
     reserve: cloneSlots(state.reserve, RESERVE_SLOTS),
     shop: cloneShop(state.shop),
     shopLocked: state.shopLocked,
-    streak: state.streak,
-    losses: state.losses,
   };
 }
 
@@ -656,6 +666,7 @@ function stopOnlinePolling() {
     clearInterval(onlinePollTimer);
     onlinePollTimer = null;
   }
+  onlinePollInFlight = false;
 }
 
 function startOnlinePolling() {
@@ -663,15 +674,25 @@ function startOnlinePolling() {
   onlinePollTimer = setInterval(async () => {
     const rival = state.rival;
     if (!rival?.online?.code || !rival.online.token) return;
+    if (onlinePollInFlight) return;
+    onlinePollInFlight = true;
+    const { code, token, playerIndex } = rival.online;
     try {
       const api = await import('./net/online.js');
-      const data = await api.getRoom({ code: rival.online.code, token: rival.online.token });
-      syncOnlineRoom(data.room, { playerIndex: data.playerIndex, token: rival.online.token });
+      const data = await api.getRoom({ code, token });
+      const current = state.rival;
+      if (current?.online?.code !== code || current.online.token !== token) return;
+      syncOnlineRoom(data.room, { playerIndex: data.playerIndex ?? playerIndex, token });
       applyOnlinePhaseFromRoom();
       emit();
     } catch (error) {
-      state.lastBattle = { onlineError: error.message };
-      emit();
+      const current = state.rival;
+      if (current?.online?.code === code && current.online.token === token) {
+        state.lastBattle = { onlineError: error.message };
+        emit();
+      }
+    } finally {
+      onlinePollInFlight = false;
     }
   }, 1200);
 }
@@ -845,10 +866,13 @@ export function rollShop({ free = false } = {}) {
 function pickCounterPool() {
   const trainer = currentTrainer();
   const maxRarity = Math.min(5, Math.max(2, Math.ceil(state.round / 2) + 1));
-  const baseSpecies = state.mode === 'rival'
-    ? GENERATION_BASE_SPECIES[currentShopGeneration()] ?? BASE_SPECIES_IDS
-    : GENERATION_BASE_SPECIES[currentShopGeneration()] ?? BASE_SPECIES_IDS;
-  const counters = baseSpecies.filter((id) => {
+  const weightedBaseSpecies = shopPool(state.round, currentShopGeneration(), {
+    trainer,
+    bench: state.bench,
+    reserve: state.reserve,
+    forceCounter: true,
+  });
+  const counters = weightedBaseSpecies.filter((id) => {
     const sp = SPECIES[id];
     if (!sp || sp.rarity > maxRarity) return false;
     return trainer.team.some((enemyId) => {
@@ -856,7 +880,11 @@ function pickCounterPool() {
       return enemy && effectiveness(sp.move.type, enemy.types) >= 2;
     });
   });
-  return counters.length ? counters : shopPool(state.round, currentShopGeneration());
+  return counters.length ? counters : shopPool(state.round, currentShopGeneration(), {
+    trainer,
+    bench: state.bench,
+    reserve: state.reserve,
+  });
 }
 
 function pickCounterTmPool() {
@@ -880,7 +908,11 @@ export function scoutCounterShop() {
 
   const counters = pickCounterPool();
   const tmCounters = pickCounterTmPool();
-  const regular = shopPool(state.round, currentShopGeneration());
+  const regular = shopPool(state.round, currentShopGeneration(), {
+    trainer: currentTrainer(),
+    bench: state.bench,
+    reserve: state.reserve,
+  });
   for (let i = 0; i < SHOP_SLOTS; i++) {
     const useCounter = i < 2;
     const pool = useCounter ? counters : regular;
@@ -1320,6 +1352,7 @@ function currentRivalOpponentTrainer() {
   const opponent = opponentRivalPlayer();
   const active = activeRivalPlayer();
   const team = (opponent?.bench ?? []).filter(Boolean).map((inst) => inst.speciesId);
+  const teamSlots = battleSlotsFromPlayer(opponent);
   return {
     round: state.rival?.round ?? 1,
     name: opponent?.name ?? 'Rival',
@@ -1329,6 +1362,7 @@ function currentRivalOpponentTrainer() {
       ? `Jugador humano · HP ${opponent.hp}/${STARTING_HP}`
       : 'Rival humano',
     team,
+    teamSlots,
     rule: {
       id: 'rival_link',
       name: 'Rival Link',
@@ -1339,12 +1373,13 @@ function currentRivalOpponentTrainer() {
 
 function battleSlotsFromPlayer(player) {
   return (player?.bench ?? [])
-    .filter(Boolean)
-    .map((inst) => ({
+    .map((inst, idx) => inst ? ({
       speciesId: inst.speciesId,
       item: inst.item ?? null,
       move: inst.move ? { ...inst.move } : null,
-    }));
+      boardIdx: idx,
+    }) : null)
+    .filter(Boolean);
 }
 
 function swapBattleSide(side) {
@@ -1463,6 +1498,7 @@ export function rivalBattleSetup() {
         theme: dominantTypeForBench(enemy?.bench),
         tagline: enemy ? `Jugador humano · HP ${enemy.hp}/${STARTING_HP}` : 'Emparejando',
         team: (enemy?.bench ?? []).filter(Boolean).map((inst) => inst.speciesId),
+        teamSlots: battleSlotsFromPlayer(enemy),
         rule: { id: 'rival_link_online', name: 'Rival Link Online', text: `Sala ${rival.online?.code ?? ''}: duelo de ${connectedRivalPlayers(rival).length} jugadores.` },
       },
     };
@@ -1481,6 +1517,7 @@ export function rivalBattleSetup() {
       theme: dominantTypeForBench(enemy.bench),
       tagline: `Jugador 2 · HP ${enemy.hp}/${STARTING_HP}`,
       team: enemy.bench.filter(Boolean).map((inst) => inst.speciesId),
+      teamSlots: battleSlotsFromPlayer(enemy),
       rule: { id: 'rival_link', name: 'Rival Link', text: `Ronda ${rival.round}/${rival.maxRounds}: duelo humano.` },
     },
   };
@@ -1548,8 +1585,8 @@ function rivalDamage(round, survivors) {
 }
 
 function rivalIncomeFor(player, resultKey, round, streak, itemBonus = 0) {
-  const base = 4 + Math.floor((round + 1) / 3);
-  const interest = Math.min(3, Math.floor(player.gold / 5));
+  const base = 4 + Math.floor(round / 2);
+  const interest = Math.min(4, Math.floor(player.gold / 5));
   const winBonus = resultKey === 'win' ? 1 : resultKey === 'draw' ? 1 : 0;
   const comebackBonus = resultKey === 'lose' ? 2 : 0;
   const streakBonus = resultKey === 'win' ? Math.min(2, Math.max(0, streak - 1)) : 0;
@@ -1704,22 +1741,34 @@ export function endBattle(result) {
   // Damage on loss scales with round
   if (result.winner === 'enemy') {
     const enemySurvivors = result.survivors?.enemy ?? 1;
-    const dmg = Math.min(6, 1 + Math.floor(state.round / 3) + Math.max(0, enemySurvivors - 1));
+    const survivorPressure = Math.min(1, Math.max(0, enemySurvivors - 1));
+    const roundPressure = Math.floor((state.round - 1) / 5);
+    const dmg = Math.min(LEAGUE_LOSS_DAMAGE_CAP, 1 + roundPressure + survivorPressure);
     state.hp = Math.max(0, state.hp - dmg);
     state.streak = 0;
     state.losses += 1;
+    state.lossStreak += 1;
     state.lastBattle.hpLost = dmg;
   } else if (win) {
     state.streak += 1;
+    state.lossStreak = 0;
+    const recovered = Math.min(LEAGUE_WIN_HEAL, STARTING_HP - state.hp);
+    if (recovered > 0) state.hp += recovered;
+    state.lastBattle.hpRecovered = recovered;
   } else if (draw) {
     state.streak = 0;
+    state.lastBattle.hpRecovered = 0;
   }
 
   // Income: enough to recover after a loss, but wins still accelerate.
-  const base = 4 + Math.floor((state.round + 1) / 3);
-  const interest = Math.min(3, Math.floor(state.gold / 5));
+  // Curve smoothed (was step every 3 rounds, now every 2) to soften the
+  // round 3-4 wall where evolution gates were impossible to clear.
+  // Interest cap raised 3→4 to give savers a real compounding option.
+  const treasureBonus = state.badges.includes('badge-treasure') ? 1 : 0;
+  const base = 4 + Math.floor(state.round / 2) + treasureBonus;
+  const interest = Math.min(4, Math.floor(state.gold / 5));
   const winBonus = win ? 1 : draw ? 1 : 0;
-  const comebackBonus = result.winner === 'enemy' ? 2 : 0;
+  const comebackBonus = result.winner === 'enemy' ? LEAGUE_COMEBACK_BONUS : 0;
   const streakBonus = win ? Math.min(2, Math.max(0, state.streak - 1)) : 0;
   const itemBonus = result.bonusGold ?? 0;
   const income = base + interest + winBonus + comebackBonus + streakBonus + itemBonus;

@@ -9,6 +9,7 @@
 import { el, miniIcon, typeBadge } from './components.js';
 import {
   state,
+  RULES,
   currentTrainer,
   currentLeagueMaxRound,
   endBattle,
@@ -24,7 +25,7 @@ import {
 import { simulateRealtime } from '../game/battle-realtime.js';
 import { SPECIES, ANIMATED_FRONT, ANIMATED_BACK, STATIC_FRONT } from '../data/pokemon.js';
 import { ITEM_SPRITE } from '../data/items.js';
-import { TRAINER_SPRITE } from '../data/trainers.js';
+import { TRAINER_SPRITE, trainerBattleSlots } from '../data/trainers.js';
 import { TYPE_COLORS, TYPE_NAMES_ES } from '../data/types.js';
 import { SYNERGIES_BY_TYPE } from '../data/synergies.js';
 import { laneRole } from '../data/lanes.js';
@@ -65,18 +66,16 @@ export function renderBattle() {
   const playerSlots = rivalSetup
     ? rivalSetup.playerSlots
     : state.bench
-      .filter(Boolean)
-      .map((b) => ({ speciesId: b.speciesId, item: b.item, move: b.move ?? null }));
+      .map((b, idx) => b ? ({ speciesId: b.speciesId, item: b.item, move: b.move ?? null, boardIdx: idx }) : null)
+      .filter(Boolean);
   const enemySlots = rivalSetup
     ? rivalSetup.enemySlots
-    : trainer.team.map((id, i) => ({
-      speciesId: id,
-      item: trainer.itemsByIdx?.[i] ?? null,
-    }));
+    : trainerBattleSlots(trainer);
 
   const result = rivalSetup?.serverBattle ?? simulateRealtime(playerSlots, enemySlots, trainer, {
     seed: currentBattleSeed(),
     badges: state.mode === 'rival' ? [] : state.badges,
+    league: state.mode === 'rival' ? null : { lossStreak: state.lossStreak ?? 0 },
     ranked: rivalSetup?.player?.trainerId
       ? { player: rivalSetup.player, enemy: rivalSetup.enemy }
       : null,
@@ -160,7 +159,7 @@ function makeStadiumChrome(trainer, rivalSetup = null) {
   const playerLabel = rivalSetup?.player?.name?.toUpperCase() ?? 'TÚ';
   return el('div', { class: 'rt-stadium-chrome' }, [
     el('div', { class: 'rt-jumbotron' }, [
-      el('span', { class: 'rt-jumbo-kicker' }, ['POKECHESS ARENA']),
+      el('span', { class: 'rt-jumbo-kicker' }, ['POKÉ AUTOBATTLER ARENA']),
       el('strong', {}, [trainer.rule?.name?.toUpperCase() ?? 'COMBATE']),
       el('span', { class: 'rt-jumbo-rule' }, [trainer.rule?.text ?? 'Combate estándar']),
     ]),
@@ -309,7 +308,11 @@ function makeFighter(f, side) {
   const lane = f.lane ?? laneRole(f.idx);
   const wrapClasses = `rt-fighter ${side === 'player' ? 'player' : 'enemy'} lane-${lane.id}`;
 
-  const cell = el('div', { class: wrapClasses, dataset: { side, idx: String(f.idx) } }, [
+  const cell = el('div', {
+    class: wrapClasses,
+    dataset: { side, idx: String(f.idx) },
+    style: { gridColumn: String(f.idx + 1) },
+  }, [
     el('div', { class: `rt-lane-chip lane-${lane.id}`, title: `${f.idx + 1}. ${lane.label} · ${lane.desc}` }, [
       el('span', { class: 'rt-lane-chip-num' }, [String(f.idx + 1)]),
       el('span', { class: 'rt-lane-chip-cue' }, [laneCue(lane.id)]),
@@ -715,6 +718,8 @@ function updateHpBar(f, hp, maxHp) {
     fill.classList.remove('low', 'med');
     if (pct < 25) fill.classList.add('low');
     else if (pct < 55) fill.classList.add('med');
+    // Danger zone: pulse + glow on the fighter cell when HP is critical.
+    f.classList.toggle('hp-danger', pct > 0 && pct <= 25);
   }
   if (text) text.textContent = `${hp}/${maxHp}`;
 }
@@ -1219,7 +1224,11 @@ function showResult(root, result) {
   overlay.appendChild(el('div', { class: 'result-card' }, [
     el('div', { class: `result-title ${titleClass}` }, [titleText]),
     el('div', { class: 'result-sub' }, [
-      isWin ? '¡Bien hecho, entrenador!' : isDraw ? 'Igualado, sin daños.' : `Pierdes ${lb.hpLost} HP.`,
+      isWin
+        ? lb.hpRecovered > 0
+          ? `Recuperas ${lb.hpRecovered} HP por avanzar.`
+          : '¡Bien hecho, entrenador!'
+        : isDraw ? 'Igualado, sin daños.' : `Pierdes ${lb.hpLost} HP.`,
     ]),
     report ? el('div', { class: 'result-insights' }, [
       mvp ? resultInsightCard('MVP', mvp, `${mvp.damageDone} daño · ${mvp.kills} K.O. · ${mvp.abilityTriggers} habilidad`) : null,
@@ -1253,6 +1262,10 @@ function showResult(root, result) {
       lb.income.itemBonus > 0 ? el('div', { class: 'result-row' }, [
         el('span', {}, ['Objetos']),
         el('strong', {}, [`+${lb.income.itemBonus} 💰`]),
+      ]) : null,
+      lb.hpRecovered > 0 ? el('div', { class: 'result-row' }, [
+        el('span', {}, ['Descanso de líder']),
+        el('strong', {}, [`+${lb.hpRecovered} HP`]),
       ]) : null,
       el('div', { class: 'result-row total' }, [
         el('span', {}, ['Total']),
@@ -1386,7 +1399,7 @@ function showOnlineRivalResult(root, result) {
 
 function rivalResultPlayerCard(player, idx, income, hpLost) {
   const resultKey = state.rival?.lastDuel?.resultKeyByPlayer?.[idx] ?? 'draw';
-  const maxHp = 12;
+  const maxHp = RULES.STARTING_HP;
   return el('div', { class: `rival-result-player ${resultKey}` }, [
     el('div', { class: 'rival-result-player-head' }, [
       el('img', { class: 'pixel', src: TRAINER_SPRITE(player.sprite), alt: player.name }),

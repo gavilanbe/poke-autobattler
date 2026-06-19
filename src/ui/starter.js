@@ -1,4 +1,4 @@
-import { chooseStarterPack, currentLeagueTrainers, currentStarterPacks, state, currentRivalPlayer } from '../state.js';
+import { chooseStarterPack, currentLeagueTrainers, currentStarterPacks, returnToTitle, state, currentRivalPlayer } from '../state.js';
 import { SPECIES, ANIMATED_FRONT, STATIC_FRONT } from '../data/pokemon.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
 import { effectiveness } from '../data/types.js';
@@ -9,9 +9,28 @@ export function renderStarter() {
   const rivalPlayer = state.mode === 'rival' ? currentRivalPlayer() : null;
   const isOnline = state.rival?.transport === 'online';
   const packs = currentStarterPacks();
+  const onBack = () => {
+    playSfx('cancel');
+    if (state.mode === 'rival') {
+      // Salir de Rival Link puede desconectar la sala — pedimos confirmación.
+      if (!confirm(isOnline ? '¿Salir de la sala online?' : '¿Salir de Rival Link?')) return;
+    }
+    returnToTitle();
+  };
   return el('div', { class: 'starter-screen' }, [
     el('div', { class: 'starter-bg' }),
     el('main', { class: 'starter-shell' }, [
+      el('div', { class: 'starter-toolbar' }, [
+        el('button', {
+          class: 'starter-back-btn',
+          type: 'button',
+          'aria-label': 'Volver al título',
+          onClick: onBack,
+        }, [
+          el('span', { 'aria-hidden': 'true' }, ['◀']),
+          el('span', {}, ['Atrás']),
+        ]),
+      ]),
       renderStarterContext(),
       el('section', { class: 'starter-panel' }, [
         el('div', { class: 'starter-panel-head' }, [

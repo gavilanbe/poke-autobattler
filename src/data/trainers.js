@@ -1,3 +1,5 @@
+import { SPECIES } from './pokemon.js';
+
 // Gym leader / boss progression — one fixed encounter per round.
 // Each entry defines the round number, the trainer sprite (Showdown CDN
 // trainer key), a flavour tagline, and the team they bring (as species IDs).
@@ -10,6 +12,7 @@
  *   tagline: string,
  *   theme: string,             // dominant type for flavour
  *   team: string[],            // species IDs (max 5)
+ *   teamSlots?: { speciesId: string, item?: string | null, boardIdx: number, move?: any | null }[],
  *   itemsByIdx?: Record<number, string>, // optional held items keyed by team idx
  *   rule?: { id: string, name: string, text: string },
  * }} Trainer */
@@ -343,6 +346,97 @@ export const TRAINERS_BY_GENERATION = {
     },
   ],
 };
+
+const LANES_BY_TEAM_SIZE = {
+  1: [2],
+  2: [0, 2],
+  3: [0, 2, 4],
+  4: [0, 1, 2, 4],
+  5: [0, 1, 2, 3, 4],
+};
+
+function laneScore(species, laneIdx, trainerTheme = null) {
+  const hp = species.stats.hp;
+  const atk = species.stats.atk;
+  const spd = species.stats.spd;
+  const power = species.move.power;
+  const stage = species.stage ?? 1;
+  const offense = atk + power * 0.72 + stage * 8;
+  const durability = hp + stage * 10;
+  const themeBonus = trainerTheme && species.types.includes(trainerTheme) ? 8 : 0;
+  const toughTypeBonus = species.types.some((type) => ['rock', 'steel', 'ground', 'water', 'normal'].includes(type)) ? 8 : 0;
+  const pressureTypeBonus = species.types.some((type) => ['dragon', 'fire', 'fighting', 'psychic', 'dark'].includes(type)) ? 7 : 0;
+
+  switch (laneIdx) {
+    case 0:
+      return durability * 1.35 + toughTypeBonus + themeBonus - spd * 0.05;
+    case 1:
+      return durability * 1.05 + toughTypeBonus * 1.4 + offense * 0.25 + themeBonus;
+    case 2:
+      return offense * 1.35 + themeBonus + pressureTypeBonus;
+    case 3:
+      return spd * 1.15 + offense * 0.6 + themeBonus;
+    case 4:
+      return offense * 1.1 + spd * 0.45 + stage * 12 + pressureTypeBonus + themeBonus;
+    default:
+      return offense + durability;
+  }
+}
+
+function clampLane(idx) {
+  return Math.max(0, Math.min(4, Number(idx) || 0));
+}
+
+/**
+ * Returns battle slots for a trainer while preserving intentional board lanes.
+ * Smaller teams do not get compacted into the first positions: a 2-mon leader
+ * can still place a wall in FRONT and a damage threat in CORE.
+ */
+export function trainerBattleSlots(trainer) {
+  if (!trainer) return [];
+  if (Array.isArray(trainer.teamSlots) && trainer.teamSlots.length) {
+    return trainer.teamSlots
+      .map((slot, idx) => {
+        const speciesId = slot?.speciesId;
+        if (!SPECIES[speciesId]) return null;
+        const boardIdx = clampLane(slot.boardIdx ?? idx);
+        return {
+          speciesId,
+          item: slot.item ?? trainer.itemsByIdx?.[idx] ?? null,
+          move: slot.move ?? null,
+          boardIdx,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.boardIdx - b.boardIdx);
+  }
+
+  const entries = (trainer.team ?? [])
+    .map((speciesId, originalIdx) => ({ speciesId, originalIdx, species: SPECIES[speciesId] }))
+    .filter((entry) => entry.species)
+    .slice(0, 5);
+  const lanes = [...(LANES_BY_TEAM_SIZE[entries.length] ?? LANES_BY_TEAM_SIZE[5])];
+  const assignments = [];
+
+  while (entries.length && lanes.length) {
+    let best = null;
+    for (let entryIdx = 0; entryIdx < entries.length; entryIdx += 1) {
+      for (let laneIdx = 0; laneIdx < lanes.length; laneIdx += 1) {
+        const score = laneScore(entries[entryIdx].species, lanes[laneIdx], trainer.theme);
+        if (!best || score > best.score) best = { score, entryIdx, laneIdx };
+      }
+    }
+    const [entry] = entries.splice(best.entryIdx, 1);
+    const [boardIdx] = lanes.splice(best.laneIdx, 1);
+    assignments.push({
+      speciesId: entry.speciesId,
+      item: trainer.itemsByIdx?.[entry.originalIdx] ?? null,
+      boardIdx,
+    });
+  }
+
+  return assignments.sort((a, b) => a.boardIdx - b.boardIdx);
+}
 
 export function trainersForGeneration(generation = 1) {
   return TRAINERS_BY_GENERATION[generation] ?? TRAINERS;

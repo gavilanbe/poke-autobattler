@@ -1,6 +1,6 @@
 // Game-over and victory screens.
 
-import { el } from './components.js';
+import { el, uiAsset } from './components.js';
 import { currentLeagueTrainers, state, returnToTitle } from '../state.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
 import { playSfx } from '../audio/music.js';
@@ -35,7 +35,9 @@ function renderEndScreen({ tone, eyebrow, title, copy, action }) {
   return el('div', { class: `end-screen end-${tone}` }, [
     el('div', { class: 'end-sheen' }),
     el('section', { class: 'end-card' }, [
-      el('div', { class: 'end-medal' }, [tone === 'win' ? '🏆' : '✕']),
+      el('div', { class: 'end-medal' }, [
+        uiAsset(tone === 'win' ? 'trophy' : 'defeat-shield', 'end-medal-art'),
+      ]),
       el('div', { class: 'end-eyebrow' }, [eyebrow]),
       el('h1', { class: 'end-title' }, [title]),
       state.playerTrainer ? el('div', { class: 'end-trainer' }, [

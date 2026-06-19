@@ -6,7 +6,7 @@
 import { SPECIES } from '../data/pokemon.js';
 import { ITEMS_BY_ID } from '../data/items.js';
 import { computeSynergies } from '../data/synergies.js';
-import { effectiveness } from '../data/types.js';
+import { effectiveness, isRangedType } from '../data/types.js';
 import { laneRole } from '../data/lanes.js';
 import { abilityForSpecies } from '../data/abilities.js';
 import { BADGES_BY_ID } from '../data/badges.js';
@@ -15,9 +15,10 @@ import { createRng } from './rng.js';
 
 const MAX_ROUNDS = 30;
 
-function createFighter(slot, side, idx) {
+function createFighter(slot, side, fallbackIdx) {
   const species = SPECIES[slot.speciesId];
   const item = slot.item ? ITEMS_BY_ID[slot.item] : null;
+  const idx = Number.isInteger(slot.boardIdx) ? slot.boardIdx : fallbackIdx;
   const lane = laneRole(idx);
   const ability = abilityForSpecies(slot.speciesId);
   const fighter = {
@@ -123,10 +124,10 @@ function applyRoundProgression(trainer, enemy) {
   const round = Math.max(1, Number(trainer?.round) || 1);
   if (String(trainer?.rule?.id ?? '').startsWith('rival_link')) return;
   if (round <= 1) return;
-  const hpMult = 1 + (round - 1) * 0.04;
-  const atkMult = 1 + (round - 1) * 0.035;
-  const spdMult = 1 + Math.max(0, round - 4) * 0.015;
-  const moveMult = 1 + Math.max(0, round - 5) * 0.02;
+  const hpMult = 1 + (round - 1) * 0.025;
+  const atkMult = 1 + (round - 1) * 0.02;
+  const spdMult = 1 + Math.max(0, round - 4) * 0.01;
+  const moveMult = 1 + Math.max(0, round - 5) * 0.012;
   enemy.forEach((f) => {
     f.maxHp = Math.round(f.maxHp * hpMult);
     f.hp = f.maxHp;
@@ -150,11 +151,18 @@ function applyLeaderRule(trainer, enemy, _player, events) {
         if (f.types.includes('water')) f.spd = Math.round(f.spd * 1.15);
       });
       break;
-    case 'surge_initiative':
-      enemy.forEach((f) => {
-        if (f.types.includes('electric')) f.tags.push('firstStrike');
+    case 'surge_initiative': {
+      // Only the fastest electric attacks first; the rest get +12% Speed.
+      // Stacking firstStrike on every electric (3 free attacks vs an
+      // unevolved player team in round 3) was the documented wall.
+      const electrics = enemy.filter((f) => f.types.includes('electric'));
+      const fastest = electrics.sort((a, b) => b.spd - a.spd)[0];
+      if (fastest) fastest.tags.push('firstStrike');
+      electrics.forEach((f) => {
+        if (f !== fastest) f.spd = Math.round(f.spd * 1.12);
       });
       break;
+    }
     case 'erika_growth':
       enemy.forEach((f) => f.tags.push('regen6'));
       break;
@@ -258,9 +266,15 @@ function applyBadgeRewards(badgeIds, player, enemy, events) {
         player.forEach((f) => f.tags.push('badgeVolcano'));
         break;
       case 'badge-earth':
+        player.forEach((f) => {
+          if (f.lane.id === 'front' || f.lane.id === 'guard') {
+            f.maxHp = Math.round(f.maxHp * 1.10);
+            f.hp = f.maxHp;
+          }
+        });
         if (player.length >= 5) {
           player.forEach((f) => {
-            f.maxHp = Math.round(f.maxHp * 1.08);
+            f.maxHp = Math.round(f.maxHp * 1.06);
             f.hp = f.maxHp;
           });
         }
@@ -270,6 +284,34 @@ function applyBadgeRewards(badgeIds, player, enemy, events) {
           if (f.types.includes('dragon') || f.types.includes('flying')) f.atk = Math.round(f.atk * 1.12);
         });
         break;
+      case 'badge-cobweb':
+        player.forEach((f) => {
+          if (f.types.includes('bug') || f.types.includes('poison')) {
+            f.critChance += 0.08;
+            f.dodge += 0.06;
+          }
+        });
+        break;
+      case 'badge-breeze':
+        player.forEach((f) => {
+          if (f.types.includes('flying') || f.types.includes('fairy')) {
+            f.dodge += 0.10;
+            f.spd = Math.round(f.spd * 1.06);
+          }
+        });
+        break;
+      case 'badge-forge':
+        player.forEach((f) => {
+          if (f.types.includes('steel') || f.types.includes('rock')) {
+            f.defense *= 0.90;
+            f.maxHp = Math.round(f.maxHp * 1.06);
+            f.hp = f.maxHp;
+          }
+        });
+        break;
+      case 'badge-treasure':
+        // No combat effect — its value is paid out at round start in state.js.
+        break;
       default:
         break;
     }
@@ -277,16 +319,96 @@ function applyBadgeRewards(badgeIds, player, enemy, events) {
   }
 }
 
+function applyLeagueRematchAssist(lossStreak, player, events) {
+  const stacks = Math.min(6, Math.max(0, Number(lossStreak) || 0));
+  if (!stacks) return;
+  const hpMult = 1 + stacks * 0.10;
+  const atkMult = 1 + stacks * 0.08;
+  const spdMult = 1 + stacks * 0.05;
+  player.forEach((f) => {
+    f.maxHp = Math.round(f.maxHp * hpMult);
+    f.hp = f.maxHp;
+    f.atk = Math.round(f.atk * atkMult);
+    f.spd = Math.round(f.spd * spdMult);
+  });
+  events.push({
+    kind: 'callout',
+    text: `Revancha x${stacks}: tu equipo estudia al líder y entra con más HP, Ataque y Velocidad.`,
+  });
+}
+
 /**
- * Pick a target: the first living bench slot is the frontline.
- * Putting a tank in slot 0/1 protects the fragile damage dealers behind it.
+ * Pick a target. Range tagging based on move type:
+ *  - Melee (physical types): always hits the front-most living slot.
+ *    Tanks at slot 0 protect the squishy damage dealers behind them.
+ *  - Ranged (special types): weighted by slot index, favoring the
+ *    backline. Slot N has weight (N+1), so slot 0 = 1, slot 4 = 5.
+ *    Snipers can punch through your formation but it's not guaranteed.
+ *
+ * This makes EVERY slot tactical, not just slot 0.
  */
-function pickTarget(_fighter, opponents) {
-  return opponents.find((op) => op.hp > 0) ?? null;
+function pickTarget(attacker, opponents, rng) {
+  const alive = opponents.filter((op) => op.hp > 0);
+  if (!alive.length) return null;
+  const ranged = isRangedType(attacker?.move?.type);
+  if (!ranged) {
+    // Melee: front-most (lowest idx) alive
+    return alive.slice().sort((a, b) => a.idx - b.idx)[0];
+  }
+  // Ranged: weighted random by slot index (deeper = more likely)
+  const weights = alive.map((f) => (f.idx ?? 0) + 1);
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  const roll = (rng?.float ? rng.float() : Math.random()) * total;
+  let acc = 0;
+  for (let i = 0; i < alive.length; i++) {
+    acc += weights[i];
+    if (roll <= acc) return alive[i];
+  }
+  return alive[alive.length - 1];
 }
 
 function ref(f) {
   return { side: f.side, idx: f.idx, name: f.name, speciesId: f.speciesId };
+}
+
+/**
+ * Cheap deterministic matchup forecast: runs the simulator 3 times with
+ * fixed seeds and aggregates the winner into a {wins, losses, draws} tally.
+ * Used by the shop coach bar to display estimated odds before combat.
+ * Cached by a hash of the team composition so re-rendering the shop
+ * doesn't repeat work.
+ */
+let predictionCache = { key: null, value: null };
+export function predictMatchup(playerSlots, enemySlots, trainer = null, options = {}) {
+  const key = JSON.stringify({
+    p: playerSlots.map((s) => s ? { id: s.speciesId, item: s.item ?? null, move: s.move?.type ?? null, idx: s.boardIdx ?? null } : null),
+    e: enemySlots.map((s) => s ? { id: s.speciesId, item: s.item ?? null, move: s.move?.type ?? null } : null),
+    t: trainer?.name ?? null,
+    r: trainer?.round ?? null,
+    b: options.badges ?? [],
+    ls: options.league?.lossStreak ?? 0,
+  });
+  if (predictionCache.key === key) return predictionCache.value;
+  if (!playerSlots.length || !enemySlots.length) {
+    const empty = { wins: 0, losses: 0, draws: 0, total: 0, winPct: 0 };
+    predictionCache = { key, value: empty };
+    return empty;
+  }
+  let wins = 0;
+  let losses = 0;
+  let draws = 0;
+  const seeds = ['predict-a', 'predict-b', 'predict-c'];
+  for (const seed of seeds) {
+    const result = simulateRealtime(playerSlots, enemySlots, trainer, { ...options, seed });
+    if (result.winner === 'player') wins += 1;
+    else if (result.winner === 'enemy') losses += 1;
+    else draws += 1;
+  }
+  const total = seeds.length;
+  const winPct = Math.round((wins + draws * 0.5) * 100 / total);
+  const value = { wins, losses, draws, total, winPct };
+  predictionCache = { key, value };
+  return value;
 }
 
 /**
@@ -308,6 +430,7 @@ export function simulateRealtime(playerSlots, enemySlots, trainer = null, option
   applyRoundProgression(trainer, enemy);
   applyLeaderRule(trainer, enemy, player, events);
   applyBadgeRewards(options.badges ?? [], player, enemy, events);
+  applyLeagueRematchAssist(options.league?.lossStreak, player, events);
   applyTeamStartAbilities(player, enemy, events);
   applyTeamStartAbilities(enemy, player, events);
 
@@ -333,8 +456,8 @@ export function simulateRealtime(playerSlots, enemySlots, trainer = null, option
     events.push({ kind: 'callout', text: '¡Iniciativa! Atacan primero...' });
     for (const att of firstStrikers) {
       const opp = att.side === 'player' ? enemy : player;
-      const target = pickTarget(att, opp);
-      if (target && target.hp > 0) doAttack(att, target, events, rng);
+      const target = pickTarget(att, opp, rng);
+      if (target && target.hp > 0) doAttack(att, target, events, rng, { player, enemy });
     }
   }
 
@@ -356,6 +479,19 @@ export function simulateRealtime(playerSlots, enemySlots, trainer = null, option
 
     events.push({ kind: 'roundStart', round: round + 1 });
 
+    // Last Stand: when a side has only one fighter left, that fighter
+    // unlocks +25% Atk and +20% Spd. Applied silently — no callout to
+    // keep the battle log clean.
+    [player, enemy].forEach((side) => {
+      const alive = side.filter((f) => f.hp > 0);
+      if (alive.length === 1 && !alive[0].tags.includes('lastStandActive')) {
+        const f = alive[0];
+        f.tags.push('lastStandActive');
+        f.atk = Math.round(f.atk * 1.25);
+        f.spd = Math.round(f.spd * 1.20);
+      }
+    });
+
     // Pre-turn regen / item triggers
     for (const f of order) {
       if (f.poisonStacks > 0) doPoison(f, events);
@@ -372,9 +508,9 @@ export function simulateRealtime(playerSlots, enemySlots, trainer = null, option
     for (const att of order) {
       if (att.hp <= 0) continue; // got KO'd this round
       const opp = att.side === 'player' ? enemy : player;
-      const target = pickTarget(att, opp);
+      const target = pickTarget(att, opp, rng);
       if (!target) break; // other side empty
-      doAttack(att, target, events, rng);
+      doAttack(att, target, events, rng, { player, enemy });
       // Early-out if a side is wiped mid-round
       if (!player.some((f) => f.hp > 0) || !enemy.some((f) => f.hp > 0)) break;
     }
@@ -450,7 +586,7 @@ function doSplashFaith(f, events) {
   pushAbility(events, f, `${f.name} insiste en saltar. +4 ATQ.`);
 }
 
-function doAttack(att, def, events, rng) {
+function doAttack(att, def, events, rng, teams = null) {
   // Dodge first
   if (rng.float() < (def.dodge ?? 0)) {
     events.push({
@@ -463,21 +599,37 @@ function doAttack(att, def, events, rng) {
 
   const stab = att.types.includes(att.move.type) ? 1.5 : 1;
   const typeMult = effectiveness(att.move.type, def.types);
+  // Type chain: hitting with the same move-type two attacks in a row gives
+  // a small follow-up bonus. Encourages committing to a type identity in
+  // formation (vs. mixing for synergies only).
+  const chainBonus = att.lastMoveType === att.move.type ? 1.10 : 1;
   const isCrit = rng.float() < (att.critChance ?? 0);
-  const critMult = isCrit ? (att.critMult ?? 1.5) : 1;
+  // Crit multiplier reduced from 1.5 to 1.35 to dampen RNG variance.
+  // Combined with STAB (1.5) and type advantage (2x), 1.5 crits produced
+  // 4.5x damage spikes that one-shot 80HP fighters; 1.35 keeps crits
+  // meaningful without being run-deciding.
+  const critMult = isCrit ? (att.critMult ?? 1.35) : 1;
   const penetrate = att.tags.includes('penetrate30') ? 0.7 : 1;
   const swarm = att.tags.includes('swarm') && att.hp <= att.maxHp * 0.5 ? 1.35 : 1;
-  const blaze = att.tags.includes('blazeHeart') && att.hp <= att.maxHp * 0.5 ? 1.25 : 1;
-  const volcano = att.tags.includes('badgeVolcano') && !att.tags.includes('blazeHeart') && att.hp <= att.maxHp * 0.5 ? 1.2 : 1;
+  // Blaze Heart (ability) and badgeVolcano (Cinnabar badge) both grant a
+  // last-stand damage boost. They no longer compete: we take the larger of
+  // the two so a Cinnabar holder running a Blaze ability still benefits.
+  const lowHp = att.hp <= att.maxHp * 0.5;
+  const blazeMult = att.tags.includes('blazeHeart') && lowHp ? 1.25 : 1;
+  const volcanoMult = att.tags.includes('badgeVolcano') && lowHp ? 1.2 : 1;
+  const blaze = Math.max(blazeMult, volcanoMult);
+  const volcano = 1; // folded into `blaze` above; kept variable for the multiplier line readability
   const opportunist = att.tags.includes('opportunist') && def.hp <= def.maxHp * 0.5 ? 1.35 : 1;
   const adaptability = att.tags.includes('adaptability') && stab > 1 ? 1.15 : 1;
 
   let outgoing = 0;
   if (typeMult > 0) {
-    outgoing = att.atk * (att.move.power / 50) * stab * typeMult * critMult * swarm * blaze * volcano * opportunist * adaptability;
+    outgoing = att.atk * (att.move.power / 50) * stab * typeMult * critMult * swarm * blaze * volcano * opportunist * adaptability * chainBonus;
     outgoing = Math.round(outgoing * (def.defense ?? 1) * penetrate);
     outgoing = Math.max(1, outgoing);
   }
+  // Track the move type for the next attack's chain check.
+  att.lastMoveType = att.move.type;
 
   const ctx = { outgoing, incoming: 0, log: events };
   applyTrigger(att, 'onAttack', ctx);
@@ -577,6 +729,19 @@ function doAttack(att, def, events, rng) {
     events.push({ kind: 'faint', side: def.side, idx: def.idx, name: def.name });
     att.kills += 1;
     applyTrigger(att, 'onKill', ctx);
+    // Revenge: when an ally falls, the surviving teammates rally with +6%
+    // Atk per stack (caps at +18%). Applied silently — the player will
+    // notice through damage popups, not a banner.
+    const allies = teams ? (def.side === 'player' ? teams.player : teams.enemy) : null;
+    if (Array.isArray(allies)) {
+      for (const mate of allies) {
+        if (mate === def || mate.hp <= 0) continue;
+        mate.revengeStacks = (mate.revengeStacks ?? 0) + 1;
+        if (mate.revengeStacks <= 3) {
+          mate.atk = Math.round(mate.atk * 1.06);
+        }
+      }
+    }
     if (def.tags.includes('curse')) {
       const curseDamage = Math.max(1, Math.round(att.maxHp * 0.10));
       att.hp = Math.max(0, att.hp - curseDamage);

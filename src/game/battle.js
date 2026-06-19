@@ -26,9 +26,10 @@ const MAX_TURNS = 60;
  *   log: any[],
  * }} Fighter */
 
-function createFighter(slot, side, idx, log) {
+function createFighter(slot, side, fallbackIdx, log) {
   const species = SPECIES[slot.speciesId];
   const item = slot.item ? ITEMS_BY_ID[slot.item] : null;
+  const idx = Number.isInteger(slot.boardIdx) ? slot.boardIdx : fallbackIdx;
   return {
     side, idx,
     name: species.name,
@@ -184,7 +185,7 @@ function doAttack(att, def, log, isFirstStrike) {
   const stab = att.types.includes(att.move.type) ? 1.5 : 1;
   const typeMult = effectiveness(att.move.type, def.types);
   const isCrit = Math.random() < (att.critChance ?? 0);
-  const critMult = isCrit ? (att.critMult ?? 1.5) : 1;
+  const critMult = isCrit ? (att.critMult ?? 1.35) : 1;
   const penetrate = att.tags.includes('penetrate30') ? 0.7 : 1;
 
   let outgoing = 0;

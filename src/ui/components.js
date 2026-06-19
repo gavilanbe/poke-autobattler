@@ -3,7 +3,7 @@
 import { SPECIES, ANIMATED_FRONT, STATIC_FRONT, evolutionRequirement } from '../data/pokemon.js';
 import { ITEMS_BY_ID, ITEM_SPRITE } from '../data/items.js';
 import { TMS_BY_ID } from '../data/tms.js';
-import { TYPE_COLORS, TYPE_NAMES_ES } from '../data/types.js';
+import { TYPE_COLORS, TYPE_NAMES_ES, isRangedType } from '../data/types.js';
 import { pokeIconPosition, ICONS_SHEET_URL } from '../data/icons.js';
 import { abilityForSpecies } from '../data/abilities.js';
 import { playSfx } from '../audio/music.js';
@@ -85,6 +85,21 @@ export function spriteImg(speciesId, opts = {}) {
       if (this.src.includes('/gen5ani/')) this.src = STATIC_FRONT(speciesId);
     },
   });
+}
+
+export function uiAsset(name, extraClass = '') {
+  return el('span', {
+    class: ['ui-asset', `ui-asset-${name}`, extraClass].filter(Boolean).join(' '),
+    'aria-hidden': 'true',
+  });
+}
+
+function costTag(cost) {
+  if (!cost) return null;
+  return el('div', { class: 'slot-cost-tag' }, [
+    el('span', { class: 'slot-cost-icon', 'aria-hidden': 'true' }),
+    el('span', { class: 'slot-cost-value' }, [String(cost)]),
+  ]);
 }
 
 /**
@@ -184,7 +199,7 @@ export function slotCard(opts) {
         class: `slot-move-chip type-${move.type} ${learnedMove ? 'learned' : ''}`,
         title: `${move.name} (${TYPE_NAMES_ES[move.type] || move.type})${learnedMove ? ' · aprendido por MT' : ''}`,
         style: { '--move-color': TYPE_COLORS[move.type] },
-        dataset: { type: move.type },
+        dataset: { type: move.type, range: isRangedType(move.type) ? 'ranged' : 'melee' },
       }, [
         el('span', { class: 'slot-move-dot' }),
         el('span', { class: 'slot-move-label' }, [learnedMove ? 'MT' : 'ATQ']),
@@ -196,7 +211,7 @@ export function slotCard(opts) {
         el('span', { class: 's-spd' }, [`⚡ ${species.stats.spd}`]),
       ]),
     ]),
-    cost ? el('div', { class: 'slot-cost-tag' }, [`💰 ${cost}`]) : null,
+    costTag(cost),
     hint ? el('div', { class: `slot-shop-hint ${hintTone}` }, [hint]) : null,
     evolves ? el('div', {
       class: 'slot-evolve-badge',
@@ -207,6 +222,7 @@ export function slotCard(opts) {
         : 'Avanza la evolución',
     }, [evoPreview?.willEvolve ? '✨ EVOLUCIONA' : `EVO +1 · ${evoPreview?.after ?? '?'}/${evoPreview?.required ?? '?'}`]) : null,
   ]);
+  attachTouchTooltip(node, (event) => showPokemonTooltip(event, instance), { hasPrimaryAction: !!onClick });
   return node;
 }
 
@@ -219,19 +235,37 @@ function evolutionMeter(instance) {
   const next = SPECIES[species.evolvesTo];
   const copySpeciesId = evolutionCopySpeciesId(instance.speciesId);
   const copySpecies = SPECIES[copySpeciesId] ?? species;
+  const ready = remaining === 0;
   return el('div', {
-    class: 'slot-evo-meter',
-    title: `Faltan ${remaining} ${copySpecies.name} para evolucionar a ${next.name}`,
+    class: `slot-evo-meter ${ready ? 'is-ready' : ''}`,
+    title: ready
+      ? `Lista para evolucionar a ${next.name}`
+      : `Faltan ${remaining} ${copySpecies.name} para evolucionar a ${next.name}`,
   }, [
-    el('div', { class: 'slot-evo-head' }, [
-      el('span', { class: 'slot-evo-label' }, [`EVO ${progress}/${required}`]),
-      el('span', { class: 'slot-evo-next' }, [`→ ${next.name}`]),
+    el('div', { class: 'slot-evo-row' }, [
+      el('div', { class: 'slot-evo-from' }, [
+        miniIcon(copySpeciesId, { title: copySpecies.name }),
+        el('span', { class: 'slot-evo-count' }, [`×${remaining || '✓'}`]),
+      ]),
+      el('span', { class: 'slot-evo-arrow', 'aria-hidden': 'true' }, ['→']),
+      el('div', { class: 'slot-evo-to' }, [
+        miniIcon(species.evolvesTo, { title: next.name }),
+        el('span', { class: 'slot-evo-to-name' }, [next.name]),
+      ]),
     ]),
-    el('div', { class: 'slot-evo-icons' },
+    el('div', {
+      class: `slot-evo-pips ${required >= 4 ? 'dense' : ''}`,
+      style: { '--evo-required': String(required) },
+      role: 'progressbar',
+      'aria-valuenow': String(progress),
+      'aria-valuemin': '0',
+      'aria-valuemax': String(required),
+      'aria-label': ready
+        ? `Lista para evolucionar a ${next.name}`
+        : `Faltan ${remaining} ${copySpecies.name} para evolucionar a ${next.name}`,
+    },
       Array.from({ length: required }, (_, i) =>
-        el('span', { class: `slot-evo-copy ${i < progress ? 'filled' : 'empty'}` }, [
-          miniIcon(copySpeciesId, { title: copySpecies.name }),
-        ]))),
+        el('span', { class: `slot-evo-pip ${i < progress ? 'filled' : ''}` }))),
   ]);
 }
 
@@ -265,7 +299,7 @@ export function itemSlotCard(opts) {
     !canAfford ? 'disabled' : '',
   ].filter(Boolean).join(' ');
 
-  return el('div', {
+  const node = el('div', {
     class: slotClasses,
     dataset,
     onClick,
@@ -280,9 +314,11 @@ export function itemSlotCard(opts) {
       el('div', { class: 'item-name' }, [item.name]),
       el('div', { class: 'item-desc' }, [item.description]),
     ]),
-    cost ? el('div', { class: 'slot-cost-tag' }, [`💰 ${cost}`]) : null,
+    costTag(cost),
     hint ? el('div', { class: `slot-shop-hint ${hintTone}` }, [hint]) : null,
   ]);
+  attachTouchTooltip(node, (event) => showItemTooltip(event, item), { hasPrimaryAction: !!onClick });
+  return node;
 }
 
 export function tmSlotCard(opts) {
@@ -296,7 +332,7 @@ export function tmSlotCard(opts) {
     !canAfford ? 'disabled' : '',
   ].filter(Boolean).join(' ');
 
-  return el('div', {
+  const node = el('div', {
     class: slotClasses,
     style: { '--type-color': TYPE_COLORS[tm.move.type] },
     dataset,
@@ -317,14 +353,108 @@ export function tmSlotCard(opts) {
       ]),
       el('div', { class: 'item-desc' }, [tm.move.name]),
     ]),
-    cost ? el('div', { class: 'slot-cost-tag' }, [`💰 ${cost}`]) : null,
+    costTag(cost),
     hint ? el('div', { class: `slot-shop-hint ${hintTone}` }, [hint]) : null,
   ]);
+  attachTouchTooltip(node, (event) => showTmTooltip(event, tm), { hasPrimaryAction: !!onClick });
+  return node;
 }
 
 // ── Tooltip ────────────────────────────────────────────────────────
 
 const tooltipEl = () => document.getElementById('tooltip');
+const TOUCH_TOOLTIP_DELAY_MS = 360;
+const TOUCH_TOOLTIP_MOVE_PX = 10;
+
+function prefersTouchTooltip() {
+  return window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false;
+}
+
+function isTouchLikeEvent(e) {
+  return e?.pointerType === 'touch'
+    || e?.pointerType === 'pen'
+    || e?.type?.startsWith('touch')
+    || e?.sourceCapabilities?.firesTouchEvents
+    || prefersTouchTooltip();
+}
+
+function prepareTooltip(tt, e) {
+  const touchMode = isTouchLikeEvent(e);
+  tt.classList.toggle('touch-tooltip', touchMode);
+  tt.style.left = '';
+  tt.style.top = '';
+  tt.style.right = '';
+  tt.style.bottom = '';
+  tt.innerHTML = '';
+  if (touchMode) {
+    tt.appendChild(el('button', {
+      class: 'tooltip-close',
+      type: 'button',
+      'aria-label': 'Cerrar',
+      onClick: hideTooltip,
+    }, ['×']));
+  }
+}
+
+function attachTouchTooltip(node, show, opts = {}) {
+  const hasPrimaryAction = !!opts.hasPrimaryAction;
+  let press = null;
+  let suppressClickUntil = 0;
+
+  node.addEventListener('click', (e) => {
+    if (performance.now() <= suppressClickUntil) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
+  node.addEventListener('pointerdown', (e) => {
+    if (!isTouchLikeEvent(e) || e.button > 0) return;
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    const eventForTooltip = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pointerType: e.pointerType,
+      type: 'touchlongpress',
+    };
+    press = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      longPressed: false,
+      timer: setTimeout(() => {
+        if (!press) return;
+        press.longPressed = true;
+        suppressClickUntil = performance.now() + 900;
+        show(eventForTooltip);
+      }, TOUCH_TOOLTIP_DELAY_MS),
+    };
+  });
+
+  node.addEventListener('pointermove', (e) => {
+    if (!press || e.pointerId !== press.pointerId || press.longPressed) return;
+    const moved = Math.hypot(e.clientX - press.startX, e.clientY - press.startY);
+    if (moved > TOUCH_TOOLTIP_MOVE_PX) clearTouchPress();
+  });
+
+  node.addEventListener('pointerup', (e) => {
+    if (!press || e.pointerId !== press.pointerId) return;
+    const current = press;
+    clearTouchPress();
+    if (current.longPressed) {
+      e.preventDefault();
+      return;
+    }
+    if (!hasPrimaryAction) show(e);
+  });
+
+  node.addEventListener('pointercancel', clearTouchPress);
+
+  function clearTouchPress() {
+    if (press?.timer) clearTimeout(press.timer);
+    press = null;
+  }
+}
 
 export function showPokemonTooltip(e, instance) {
   const tt = tooltipEl();
@@ -334,7 +464,7 @@ export function showPokemonTooltip(e, instance) {
   const move = effectiveMove(instance);
   const learnedMove = !!instance.move;
   const ability = abilityForSpecies(instance.speciesId);
-  tt.innerHTML = '';
+  prepareTooltip(tt, e);
   tt.appendChild(el('div', { class: 'tt-title' }, [
     species.name,
     species.evolvesTo
@@ -366,7 +496,9 @@ export function showPokemonTooltip(e, instance) {
   tt.appendChild(el('div', { class: 'tt-move' }, [
     el('span', { class: 'tt-move-name' }, [move.name]),
     typeBadge(move.type),
-    el('span', { style: { color: 'var(--text-dim)', fontSize: '10px' } }, [`Pot ${move.power}${learnedMove ? ' · MT' : ''}`]),
+    el('span', { style: { color: 'var(--text-dim)', fontSize: '10px' } }, [
+      `Pot ${move.power} · ${isRangedType(move.type) ? '⊕ Distancia' : '⚔ C.a.C.'}${learnedMove ? ' · MT' : ''}`,
+    ]),
   ]));
   if (ability) {
     tt.appendChild(el('div', { class: 'tt-ability' }, [
@@ -390,7 +522,7 @@ export function showPokemonTooltip(e, instance) {
 export function showItemTooltip(e, item) {
   const tt = tooltipEl();
   if (!tt) return;
-  tt.innerHTML = '';
+  prepareTooltip(tt, e);
   tt.appendChild(el('div', { class: 'tt-title' }, [item.name]));
   tt.appendChild(el('div', { class: 'tt-item-desc', style: { fontSize: '12px', color: 'var(--text-dim)', marginBottom: '8px' } }, [item.description]));
   tt.appendChild(el('div', { style: { fontSize: '10px', color: 'var(--text-faint)' } }, [
@@ -403,7 +535,7 @@ export function showItemTooltip(e, item) {
 export function showTmTooltip(e, tm) {
   const tt = tooltipEl();
   if (!tt) return;
-  tt.innerHTML = '';
+  prepareTooltip(tt, e);
   tt.appendChild(el('div', { class: 'tt-title' }, [tm.name]));
   tt.appendChild(el('div', { class: 'tt-move' }, [
     el('span', { class: 'tt-move-name' }, [tm.move.name]),
@@ -421,6 +553,8 @@ export function showTmTooltip(e, tm) {
 export function moveTooltip(e) {
   const tt = tooltipEl();
   if (!tt || tt.hidden) return;
+  if (tt.classList.contains('touch-tooltip')) return;
+  if (typeof e?.clientX !== 'number' || typeof e?.clientY !== 'number') return;
   const pad = 14;
   const w = tt.offsetWidth;
   const h = tt.offsetHeight;
@@ -434,7 +568,10 @@ export function moveTooltip(e) {
 
 export function hideTooltip() {
   const tt = tooltipEl();
-  if (tt) tt.hidden = true;
+  if (tt) {
+    tt.hidden = true;
+    tt.classList.remove('touch-tooltip');
+  }
 }
 
 // ── Toast ──────────────────────────────────────────────────────────
@@ -447,4 +584,282 @@ export function toast(msg, type = '') {
   const t = el('div', { class: `toast ${type}` }, [msg]);
   layer.appendChild(t);
   setTimeout(() => t.remove(), 2800);
+}
+
+// ── Float number popup ──────────────────────────────────────────────
+
+/**
+ * Spawn a transient "+N" / "-N" popup centered above an origin element.
+ * Used by the gold/HP diff hook in main.js to give a visible reaction
+ * when state numbers change (purchase, sale, KO damage, heal).
+ *
+ * @param {HTMLElement} originEl
+ * @param {string|number} value   - Already formatted (e.g., "+3" or "-5")
+ * @param {'gain'|'loss'|'heal'} [kind='gain']
+ */
+export function floatNumber(originEl, value, kind = 'gain') {
+  if (!originEl || !document.body.contains(originEl)) return null;
+  const rect = originEl.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+  const node = el('div', {
+    class: `float-number ${kind}`,
+    style: {
+      left: `${rect.left + rect.width / 2}px`,
+      top: `${rect.top - 4}px`,
+    },
+  }, [String(value)]);
+  document.body.appendChild(node);
+  setTimeout(() => node.remove(), 1100);
+  return node;
+}
+
+// ── Spinner ─────────────────────────────────────────────────────────
+
+/** Inline pixel-friendly spinner. Pair with disabled buttons or empty zones. */
+export function spinner({ label, size = 'md' } = {}) {
+  return el('span', { class: `ui-spinner ui-spinner-${size}`, role: 'status', 'aria-live': 'polite' }, [
+    el('span', { class: 'ui-spinner-disc', 'aria-hidden': 'true' }),
+    label ? el('span', { class: 'ui-spinner-label' }, [label]) : null,
+  ]);
+}
+
+// ── Modal with focus trap ───────────────────────────────────────────
+
+const FOCUSABLE_SEL = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Build an accessible modal. Caller owns the body content; this wraps it
+ * with role=dialog, aria-modal=true, ESC-to-close, focus trap, and
+ * focus return on close.
+ *
+ * @param {object} opts
+ * @param {string} [opts.title]                    - Optional accessible label
+ * @param {string} [opts.titleId]                  - DOM id used for aria-labelledby
+ * @param {Node|Node[]} opts.body                  - Modal body content
+ * @param {string} [opts.className]                - Extra class for overlay
+ * @param {string} [opts.cardClassName]            - Extra class for card
+ * @param {boolean} [opts.dismissOnBackdrop=true]  - Click-outside to close
+ * @param {boolean} [opts.dismissOnEsc=true]
+ * @param {() => void} [opts.onClose]
+ * @returns {{ overlay: HTMLElement, card: HTMLElement, close: () => void }}
+ */
+export function createModal({ title, titleId, body, className = '', cardClassName = '', dismissOnBackdrop = true, dismissOnEsc = true, onClose } = {}) {
+  const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const card = el('div', {
+    class: `modal-card ${cardClassName}`.trim(),
+    tabindex: '-1',
+  }, Array.isArray(body) ? body : [body]);
+  const overlay = el('div', {
+    class: `modal-overlay ${className}`.trim(),
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': titleId || null,
+    'aria-label': !titleId && title ? title : null,
+    onClick: (e) => {
+      if (dismissOnBackdrop && e.target === overlay) close();
+    },
+  }, [card]);
+
+  function trapTab(e) {
+    if (e.key !== 'Tab') return;
+    const items = overlay.querySelectorAll(FOCUSABLE_SEL);
+    const enabled = Array.from(items).filter((node) => !node.disabled && node.offsetParent !== null);
+    if (!enabled.length) {
+      e.preventDefault();
+      card.focus();
+      return;
+    }
+    const first = enabled[0];
+    const last = enabled[enabled.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function onKey(e) {
+    if (dismissOnEsc && e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+      return;
+    }
+    trapTab(e);
+  }
+
+  let closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
+    onClose?.();
+  }
+
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(overlay);
+
+  // Focus the first interactive element, or the card itself.
+  requestAnimationFrame(() => {
+    const first = overlay.querySelector(FOCUSABLE_SEL);
+    (first || card).focus({ preventScroll: true });
+  });
+
+  return { overlay, card, close };
+}
+
+// ── Trainer card ────────────────────────────────────────────────────
+
+/**
+ * Reusable trainer presentation used across title, starter, online lobby
+ * and rival handoff screens. The variant controls the surrounding chrome.
+ *
+ * @param {object} opts
+ * @param {object} opts.trainer                  - { id, name, sprite, region?, generation? }
+ * @param {string} [opts.variant='card']         - 'card' | 'mini' | 'banner'
+ * @param {string} [opts.subline]                - Secondary line under the name
+ * @param {string} [opts.kicker]                 - Optional eyebrow text
+ * @param {string} [opts.statusLabel]            - Right-aligned status pill ('LOCK', 'OK', 'TURN')
+ * @param {boolean} [opts.selected]
+ * @param {boolean} [opts.locked]
+ * @param {boolean} [opts.completed]
+ * @param {(e: Event) => void} [opts.onClick]
+ * @param {object} [opts.dataset]
+ */
+export function trainerCard(opts) {
+  const { trainer, variant = 'card', subline, kicker, statusLabel, selected, locked, completed, onClick, dataset } = opts;
+  if (!trainer) return el('div', { class: `trainer-card trainer-card-${variant} empty` });
+  const tag = onClick ? 'button' : 'div';
+  const classes = [
+    'trainer-card',
+    `trainer-card-${variant}`,
+    selected ? 'is-selected' : '',
+    locked ? 'is-locked' : '',
+    completed ? 'is-completed' : '',
+    onClick ? 'is-clickable' : '',
+  ].filter(Boolean).join(' ');
+  const spriteSrc = trainer.spriteUrl || (trainer.sprite ? `https://play.pokemonshowdown.com/sprites/trainers/${trainer.sprite}.png` : null);
+  return el(tag, {
+    class: classes,
+    type: tag === 'button' ? 'button' : null,
+    'aria-disabled': locked ? 'true' : null,
+    onClick: locked ? null : onClick,
+    dataset,
+  }, [
+    statusLabel != null ? el('span', { class: 'trainer-card-status' }, [statusLabel]) : null,
+    spriteSrc ? el('img', { class: 'trainer-card-sprite pixel', src: spriteSrc, alt: trainer.name }) : null,
+    el('div', { class: 'trainer-card-body' }, [
+      kicker ? el('span', { class: 'trainer-card-kicker' }, [kicker]) : null,
+      el('strong', { class: 'trainer-card-name' }, [trainer.name ?? 'Jugador']),
+      el('em', { class: 'trainer-card-sub' }, [
+        subline
+          || (trainer.region && trainer.generation != null
+            ? `${trainer.region} · Gen ${trainer.generation}`
+            : trainer.region || (trainer.generation != null ? `Gen ${trainer.generation}` : '')),
+      ]),
+    ]),
+  ]);
+}
+
+// ── Stats pill ──────────────────────────────────────────────────────
+
+/**
+ * Small badge for HP / gold / streak / interest, etc. Used by shop header,
+ * battle HUD, rival pills.
+ *
+ * @param {object} opts
+ * @param {string} opts.label
+ * @param {string|number} opts.value
+ * @param {string} [opts.tone]    - 'gold' | 'hp' | 'interest' | 'streak' | 'badge' | ''
+ * @param {string} [opts.icon]    - uiAsset name (optional)
+ * @param {string} [opts.title]
+ */
+export function statsPill({ label, value, tone = '', icon, title }) {
+  return el('span', {
+    class: `stat-pill ${tone}`.trim(),
+    title,
+  }, [
+    icon ? uiAsset(icon, 'stat-art') : null,
+    el('span', { class: 'stat-label' }, [label]),
+    el('strong', {}, [String(value)]),
+  ]);
+}
+
+// ── Room code block ─────────────────────────────────────────────────
+
+/**
+ * Big, copyable room code display. Used in the rival handoff while
+ * waiting for opponents and anywhere else the room code is the
+ * primary thing to share.
+ *
+ * @param {object} opts
+ * @param {string} opts.code      - The 5-char room code
+ * @param {string} [opts.label='Código de sala']
+ */
+export function roomCodeBlock({ code, label = 'CÓDIGO DE SALA' }) {
+  const value = String(code || '').toUpperCase();
+  const copyBtn = el('button', {
+    class: 'room-code-copy-btn',
+    type: 'button',
+    title: 'Copiar al portapapeles',
+    'aria-label': `Copiar código ${value}`,
+    onClick: async (e) => {
+      e.stopPropagation();
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(value);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = value;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        copyBtn.classList.add('is-copied');
+        copyBtn.textContent = 'COPIADO';
+        toast(`Código ${value} copiado`, 'success');
+        setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          copyBtn.textContent = 'COPIAR';
+        }, 1600);
+      } catch {
+        toast('No pude copiar — selecciona el código a mano', 'error');
+      }
+    },
+  }, ['COPIAR']);
+
+  return el('div', { class: 'room-code-block', role: 'group', 'aria-label': label }, [
+    el('span', { class: 'room-code-block-label' }, [label]),
+    el('strong', { class: 'room-code-block-value', 'aria-live': 'polite' }, [value]),
+    copyBtn,
+  ]);
+}
+
+// ── Progress bar ────────────────────────────────────────────────────
+
+/**
+ * Linear progress / pip strip used for league progression and rival rounds.
+ *
+ * @param {object} opts
+ * @param {Array<{key?: any, label: string, state?: string, title?: string}>} opts.items
+ * @param {string} [opts.variant='pips']  - 'pips' | 'bar'
+ * @param {string} [opts.label]
+ * @param {string} [opts.className]
+ */
+export function progressBar({ items, variant = 'pips', label, className = '' }) {
+  return el('section', { class: `progress-bar progress-bar-${variant} ${className}`.trim(), 'aria-label': label || null }, [
+    label ? el('span', { class: 'progress-bar-label' }, [label]) : null,
+    el('div', { class: 'progress-bar-track' },
+      items.map((item, idx) => el('span', {
+        class: `progress-pip ${item.state || ''}`.trim(),
+        title: item.title || item.label,
+        dataset: { idx: String(idx) },
+      }, [item.label]))),
+  ]);
 }

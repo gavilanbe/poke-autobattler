@@ -1,94 +1,56 @@
-# Poké Tactics
+# ⚔️ Poké Autobattler
 
-Un auto-battler por turnos al estilo *Super Auto Pets* / *TFT* ambientado en el universo Pokémon. Reúne, evoluciona y combina tu equipo entre rondas. Activa sinergias de tipo, equipa objetos y vence a los 9 Líderes de Gimnasio antes de quedarte sin HP.
+Un auto-battler por turnos al estilo *Super Auto Pets* / *Teamfight Tactics* ambientado en el universo Pokémon. Reúne, evoluciona y combina tu equipo entre rondas, activa sinergias de tipo, equipa objetos y vence a los 9 Líderes de Gimnasio antes de quedarte sin HP. 🔴⚪
 
-Sprites cortesía de [Pokémon Showdown](https://play.pokemonshowdown.com/).
+> Sprites cortesía de [Pokémon Showdown](https://play.pokemonshowdown.com/). Proyecto hobby, sin ánimo de lucro.
 
-## Cómo jugar
+## ✨ Características
 
-- **Pack inicial**: al empezar eliges entre tres planes de partida. Cada uno trae 2 Pokémon y orienta la build.
-- **Comprar Pokémon** (tienda inferior): cuestan 3 oro. Si ya tienes una línea compatible en activo o reserva, comprar otra copia sube su medidor de evolución.
-- **Evolucionar**: la mayoría de líneas necesita 2 copias extra para evolucionar; las evoluciones de etapa 3 y payoffs como Magikarp necesitan 3. Ej.: compra Bulbasaur dos veces para subir a Ivysaur, y luego tres copias más para llegar a Venusaur.
-- **Sinergias**: combina tipos para activar buffs de equipo (2 Fuego = +15% ATQ, 2 Agua = +20% HP, 2 Eléctrico = +25% VEL, etc.). Las sinergias cuentan especies *únicas*.
-- **Objetos**: cuestan 2 oro. Haz clic en el objeto y luego en el Pokémon que lo llevará.
-- **Reserva**: cuando el equipo activo está lleno, las compras nuevas van a una reserva de 4 huecos. Arrastra entre activo y reserva o usa “AL CAMPO”.
-- **Habilidades**: cada línea tiene una identidad propia (Caparazón, Combo, Drenaje Semilla, Intimidación, etc.) que se activa durante el combate.
-- **Insignias**: al vencer a un líder eliges una recompensa permanente para esa run.
-- **Reordenar**: arrastra Pokémon en el banco. La posición *importa* — las primeras ranuras son la frontline y reciben los ataques antes.
-- **Vender**: ratón sobre un Pokémon → botón rojo en la esquina (refund: 1 oro).
-- **Refrescar tienda**: 1 oro. Bloquea la tienda para mantener los slots actuales hasta la próxima ronda.
-- **Buscar counter**: 2 oro. Rellena parte de la tienda con Pokémon que tienen ataques eficaces contra el líder actual.
-- **Combatir**: pulsa el botón cuando estés listo. La batalla es automática.
+- 🛒 **Tienda y economía**: compra Pokémon (3 oro) y objetos (2 oro), refresca, bloquea slots, busca counters y gestiona el interés (+1 oro por cada 5 guardados).
+- 🧬 **Evolución por copias**: comprar copias de una misma línea llena su medidor EVO, ponderado por stats finales, STAB, typing y rareza.
+- 🔗 **Sinergias de tipo**: combina tipos únicos para activar buffs de equipo (2 Fuego = +15% ATQ, 2 Agua = +20% HP, 2 Eléctrico = +25% VEL, etc.).
+- 🎒 **Objetos y habilidades**: equipa objetos a Pokémon concretos; cada línea tiene una identidad propia (Caparazón, Combo, Drenaje, Intimidación...) que se activa en combate.
+- 🏟️ **9 Líderes de Gimnasio**: progresión regional con equipos canónicos; al ganar eliges una insignia (recompensa permanente para esa run).
+- 🪑 **Banco con roles posicionales**: reordena por arrastre entre activo y reserva; cada ranura (CORE, TEMPO, ANCHOR) tiene su rol.
+- ⚔️ **Combate automático** con simulador propio y revanchas tras una derrota.
+- 🌐 **Modo online opcional**: servidor Node incluido (`server.mjs`) para partidas en tiempo real.
+- 🎵 **Música y efectos** generados desde código.
 
-### Economía
+## 🚀 Cómo jugar / ejecutar
 
-- Ingreso por combate = `base de ronda + interés + bonus`
-- **Interés**: +1 oro por cada 5 oro guardado (máx +3)
-- **Victoria**: +1 oro
-- **Empate**: +1 oro
-- **Derrota**: +2 oro de remontada y revancha contra el mismo líder
-- **Racha**: bonus por victoria consecutiva (máx +2)
-
-### Pérdida de HP
-
-Si pierdes un combate pierdes HP según ronda y supervivientes enemigos. Empiezas con 12. A 0 → game over.
-Solo avanzas de líder al ganar; perder o empatar te manda a preparar una revancha.
-
-## Ejecutar
-
-Necesita un servidor estático (los módulos ES no cargan desde `file://`). La forma más limpia es con Vite:
+Necesita un servidor estático (los módulos ES no cargan desde `file://`). Lo más limpio es con Vite:
 
 ```bash
-cd ~/projects/poke-tactics
 npm install
 npm run dev
 ```
 
-Y abre la URL que te muestre (típicamente `http://localhost:5173`).
+Abre la URL que te muestre (normalmente `http://localhost:5173`).
 
-Alternativas sin Vite:
+Otros comandos disponibles:
 
 ```bash
-# Python (incluido en macOS)
-python3 -m http.server 8000
-# luego abre http://localhost:8000
-
-# Node sin instalar nada extra
-npx serve .
+npm run build     # build de producción con Vite
+npm run preview   # sirve el build de producción
+npm run server    # arranca el servidor de modo online (Node)
 ```
 
-## Estructura
+## 🎮 Controles
 
-```
-poke-tactics/
-├── index.html          # entry HTML
-├── styles.css          # toda la UI
-├── package.json        # vite (opcional)
-└── src/
-    ├── main.js         # bootstrap + phase router
-    ├── state.js        # game state + shop logic
-    ├── data/
-    │   ├── pokemon.js  # roster (15 líneas evolutivas)
-    │   ├── items.js    # objetos equipables
-    │   ├── synergies.js# rasgos de tipo
-    │   ├── trainers.js # líderes de gimnasio
-    │   └── types.js    # tabla de tipos + colores
-    ├── game/
-    │   └── battle.js   # simulador de combate
-    └── ui/
-        ├── components.js # slot, tooltip, toast
-        ├── title.js
-        ├── shop.js
-        ├── battle.js
-        └── result.js
-```
+- 🖱️ **Ratón**: toda la interacción es por clic y arrastrar.
+- 🛒 Clic en la tienda para comprar Pokémon y objetos.
+- 🔀 Arrastra Pokémon entre el banco activo y la reserva para reordenar (la posición importa).
+- 🎒 Clic en un objeto y luego en el Pokémon que lo llevará.
+- 💰 Ratón sobre un Pokémon → botón rojo para venderlo (refund: 1 oro).
+- ⚔️ Pulsa el botón de combate cuando estés listo: la batalla es automática.
 
-## Ideas para extender
+## 🛠️ Tecnología
 
-- Más generaciones de Pokémon (gen2-9)
-- Más sinergias (Hada, Hielo, Acero, Bicho, Tierra)
-- Eventos aleatorios entre rondas (huevo misterioso, intercambio, gym desafío)
-- Modo *Endless* tras vencer al final
-- Persistencia de meta-progreso (Pokédex desbloqueada → buffs permanentes)
-- Multijugador asíncrono (subes tu mejor equipo, te enfrentas al de otro jugador)
-- Más habilidades por línea y eventos de ruta entre líderes
+- 🟨 **JavaScript vanilla** (módulos ES) — sin framework de UI.
+- ⚡ **Vite** como dev server y bundler.
+- 🟩 **Node.js** (`server.mjs`, `http` nativo) para el modo online en tiempo real.
+- 🎨 HTML + CSS puro para toda la interfaz (estilo pixel-art con fuentes *Press Start 2P* / *Pixelify Sans*).
+
+## 📦 Parte de mi colección de juegos
+
+Este es uno de mis juegos web hobby. Forma parte de mi colección personal de pequeños juegos hechos por diversión. 🎮

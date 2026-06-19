@@ -1,5 +1,5 @@
-import { el, miniIcon } from './components.js';
-import { enterRivalTurn, getRivalContext, returnToTitle, startOnlineRoom } from '../state.js';
+import { el, miniIcon, roomCodeBlock } from './components.js';
+import { enterRivalTurn, getRivalContext, returnToTitle, RULES, startOnlineRoom } from '../state.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
 import { rankedProfileForTrainer } from '../data/ranked.js';
 import { playSfx } from '../audio/music.js';
@@ -79,10 +79,7 @@ export function renderRivalHandoff() {
         `${other.name} ya está listo. Falta ${player?.name}.`,
       ]) : null,
       isOnline ? onlineRoomNotice(rival, connectedPlayers, player) : null,
-      waitingForOpponent ? el('div', { class: 'online-room-code' }, [
-        el('span', {}, ['CÓDIGO']),
-        el('strong', {}, [rival.online.code]),
-      ]) : null,
+      waitingForOpponent ? roomCodeBlock({ code: rival.online.code }) : null,
       el('div', { class: 'rival-actions' }, [
         el('button', {
           class: 'btn btn-primary btn-lg rival-enter-btn',
@@ -223,7 +220,7 @@ export function renderRivalGameOver() {
   const winner = winnerIndex == null ? null : rival.players[winnerIndex];
   const title = winner ? `${winner.name} gana` : 'Empate final';
   const copy = winner
-    ? `Rival Link termina ${scoreText(rival)}. ${winner.name} domina Pokechess.`
+    ? `Rival Link termina ${scoreText(rival)}. ${winner.name} domina Poké Autobattler.`
     : `Nadie cedió terreno: ${scoreText(rival)} y misma vida final.`;
 
   return el('div', { class: 'rival-screen rival-final-screen' }, [
@@ -270,7 +267,7 @@ function rivalPlayerPill(player, idx, active, roomStatus = 'local') {
     el('div', {}, [
       el('span', {}, [`J${idx + 1}`]),
       el('strong', {}, [isEmpty ? 'Libre' : player.name]),
-      el('em', {}, [isEmpty ? status : `${profile ? `${profile.name} · ` : ''}Gen ${player.generation ?? 1} · HP ${player.hp}/12 · ${status}`]),
+      el('em', {}, [isEmpty ? status : `${profile ? `${profile.name} · ` : ''}Gen ${player.generation ?? 1} · HP ${player.hp}/${RULES.STARTING_HP} · ${status}`]),
     ]),
   ]);
 }
@@ -298,7 +295,7 @@ function rivalFinalPlayerCard(player, idx, winner) {
       ]),
     ]),
     el('div', { class: 'rival-final-stats' }, [
-      stat('HP', `${player.hp}/12`),
+      stat('HP', `${player.hp}/${RULES.STARTING_HP}`),
       stat('Victorias', String(wins)),
       stat('Derrotas', String(losses)),
       stat('Oro', String(player.gold)),

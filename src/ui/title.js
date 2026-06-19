@@ -1,7 +1,7 @@
-// Pokechess title screen — tactical board arena, generated crest,
+// Poké Autobattler title screen — tactical board arena, generated crest,
 // big readable HTML logo, trainer commander selection.
 
-import { el } from './components.js';
+import { el, toast } from './components.js';
 import { ONLINE_TRAINERS } from '../data/pokemon.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
 import {
@@ -36,7 +36,7 @@ export function renderTitle() {
   root.appendChild(el('div', { class: 'title-hero-wrap' }, [
     el('img', {
       class: 'title-crest',
-      src: '/assets/pokechess-crest.png',
+      src: '/assets/poke-autobattler-crest.png',
       alt: '',
     }),
   ]));
@@ -46,10 +46,10 @@ export function renderTitle() {
 
   // Center stack
   const center = el('div', { class: 'title-center' }, [
-    el('div', { class: 'title-eyebrow-v2' }, ['◆ MONSTER AUTO-CHESS ◆']),
+    el('div', { class: 'title-eyebrow-v2' }, ['◆ MONSTER AUTO-BATTLER ◆']),
     el('h1', { class: 'title-logo-v2' }, [
-      el('span', { class: 'logo-shadow' }, ['POKECHESS']),
-      el('span', { class: 'logo-main' }, ['POKECHESS']),
+      el('span', { class: 'logo-shadow' }, ['POKÉ AUTOBATTLER']),
+      el('span', { class: 'logo-main' }, ['POKÉ AUTOBATTLER']),
     ]),
     el('div', { class: 'title-subtitle' }, ['— TRAINER TACTICS —']),
     el('div', { class: 'title-microstats' }, [
@@ -74,7 +74,7 @@ export function renderTitle() {
       },
     }, [
       el('span', { class: 'title-start-icon' }, ['▶']),
-      el('span', {}, ['JUGAR POKECHESS']),
+      el('span', {}, ['JUGAR POKÉ AUTOBATTLER']),
     ]),
     el('button', {
       class: 'title-rival-btn',
@@ -107,7 +107,7 @@ export function renderTitle() {
 function titleTrainerCard(trainer, selected) {
   const completed = state.completedTrainerIds.includes(trainer.id);
   const unlocked = isLeagueTrainerUnlocked(trainer.id);
-  return el('button', {
+  const card = el('button', {
     class: `title-trainer-card ${selected ? 'selected' : ''} ${completed ? 'completed' : ''} ${unlocked ? 'unlocked' : 'locked'}`,
     'aria-disabled': unlocked ? null : 'true',
     title: unlocked
@@ -115,6 +115,16 @@ function titleTrainerCard(trainer, selected) {
       : `Bloqueado: completa Gen ${trainer.generation - 1}`,
     onClick: (e) => {
       e.stopPropagation();
+      if (!unlocked) {
+        // Visible feedback: shake the card + toast hint.
+        card.classList.remove('shake');
+        // Force reflow so the animation restarts on rapid clicks.
+        void card.offsetWidth;
+        card.classList.add('shake');
+        toast(`Completa Gen ${trainer.generation - 1} para desbloquear ${trainer.name}`, 'warn');
+        playSfx('error');
+        return;
+      }
       if (!selectLeagueTrainer(trainer.id)) return;
       playSfx('tick');
     },
@@ -124,4 +134,5 @@ function titleTrainerCard(trainer, selected) {
     el('strong', {}, [trainer.name]),
     el('em', {}, [unlocked ? `Gen ${trainer.generation}` : `Gen ${trainer.generation} cerrada`]),
   ]);
+  return card;
 }

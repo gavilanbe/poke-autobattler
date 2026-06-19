@@ -48,7 +48,7 @@ export const BADGES = [
     id: 'badge-earth',
     name: 'Insignia Tierra',
     theme: 'ground',
-    text: 'Si luchas con 5 activos, todo el equipo gana +8% HP.',
+    text: 'FRONT y GUARD ganan +10% HP. Con 5 activos, todo el equipo gana +6% HP.',
   },
   {
     id: 'badge-champion',
@@ -56,20 +56,44 @@ export const BADGES = [
     theme: 'dragon',
     text: 'Dragón y Volador ganan +12% Ataque.',
   },
+  {
+    id: 'badge-cobweb',
+    name: 'Insignia Maraña',
+    theme: 'bug',
+    text: 'Bicho y Veneno ganan +8% crítico y +6% esquiva.',
+  },
+  {
+    id: 'badge-breeze',
+    name: 'Insignia Brisa',
+    theme: 'flying',
+    text: 'Volador y Hada: +10% esquiva y +6% Velocidad.',
+  },
+  {
+    id: 'badge-forge',
+    name: 'Insignia Forja',
+    theme: 'steel',
+    text: 'Acero y Roca reciben -10% daño y ganan +6% HP.',
+  },
+  {
+    id: 'badge-treasure',
+    name: 'Insignia Tesoro',
+    theme: 'normal',
+    text: '+1 oro al iniciar cada preparación. Sin bonus de combate.',
+  },
 ];
 
 export const BADGES_BY_ID = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 
 export const BADGE_POOLS_BY_ROUND = {
-  1: ['badge-vanguard', 'badge-current', 'badge-spark'],
-  2: ['badge-current', 'badge-garden', 'badge-mind'],
-  3: ['badge-spark', 'badge-volcano', 'badge-vanguard'],
-  4: ['badge-garden', 'badge-venom', 'badge-earth'],
-  5: ['badge-venom', 'badge-mind', 'badge-volcano'],
-  6: ['badge-mind', 'badge-spark', 'badge-champion'],
-  7: ['badge-volcano', 'badge-earth', 'badge-current'],
-  8: ['badge-earth', 'badge-vanguard', 'badge-champion'],
-  9: ['badge-champion', 'badge-mind', 'badge-volcano'],
+  1: ['badge-vanguard', 'badge-current', 'badge-treasure'],   // intro: defensa, agua, economía
+  2: ['badge-spark', 'badge-cobweb', 'badge-garden'],         // tras Misty: speed, bug, regen
+  3: ['badge-volcano', 'badge-breeze', 'badge-mind'],         // tras Surge: contra-eléctrico
+  4: ['badge-venom', 'badge-cobweb', 'badge-earth'],          // tras Erika: presión vs grass
+  5: ['badge-mind', 'badge-forge', 'badge-volcano'],          // tras Koga: counter veneno
+  6: ['badge-champion', 'badge-spark', 'badge-treasure'],     // tras Sabrina: tempo + econ
+  7: ['badge-current', 'badge-forge', 'badge-volcano'],       // tras Blaine: agua + acero
+  8: ['badge-earth', 'badge-vanguard', 'badge-breeze'],       // tras Giovanni: defensa + esquiva
+  9: ['badge-champion', 'badge-treasure', 'badge-mind'],      // pre-Lance: dragones + endgame
 };
 
 export function badgeChoicesForRound(round, owned = []) {

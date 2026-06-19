@@ -142,27 +142,32 @@ export const SYNERGIES_BY_TYPE = Object.fromEntries(SYNERGIES.map((s) => [s.type
 
 /**
  * Computes which synergies are active and at which tier given a list of
- * Pokémon (dedup by species: only counts unique species, like TFT traits).
+ * Pokémon. Unique species count as 1.0 toward each of their types; an
+ * additional copy of an already-seen species adds 0.5 (so duplicates do
+ * advance synergy progress, just not as fast as variety). Tier counts
+ * round down (Math.floor) so partial progress still encourages buying
+ * for evolution lines.
+ *
  * Accepts either bench instances ({speciesId,...}) or fighter shapes ({species:...}).
  * @returns {{type: string, count: number, activeTier: number, tier: any | null}[]}
  */
 export function computeSynergies(bench) {
-  // Count by type, but only count each unique species once
   const seenSpecies = new Set();
   const counts = {};
   for (const slot of bench) {
     if (!slot) continue;
     const sp = slot.species ?? SPECIES[slot.speciesId];
     if (!sp) continue;
-    if (seenSpecies.has(sp.name)) continue;
+    const weight = seenSpecies.has(sp.name) ? 0.5 : 1;
     seenSpecies.add(sp.name);
     for (const t of sp.types) {
-      counts[t] = (counts[t] ?? 0) + 1;
+      counts[t] = (counts[t] ?? 0) + weight;
     }
   }
 
   return SYNERGIES.map((syn) => {
-    const c = counts[syn.type] ?? 0;
+    const raw = counts[syn.type] ?? 0;
+    const c = Math.floor(raw);
     let active = null;
     let activeTierIdx = -1;
     for (let i = 0; i < syn.tiers.length; i++) {

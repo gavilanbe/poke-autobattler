@@ -1,5 +1,5 @@
-import { el, miniIcon, toast } from './components.js';
-import { createOnlineRoom, getRivalContext, joinOnlineRoom, nextOnlineRound, returnToTitle } from '../state.js';
+import { el, miniIcon, spinner, toast } from './components.js';
+import { createOnlineRoom, getRivalContext, joinOnlineRoom, nextOnlineRound, returnToTitle, RULES } from '../state.js';
 import { getOnlineServerUrl, previewRoom, setOnlineServerUrl } from '../net/online.js';
 import { TRAINER_SPRITE } from '../data/trainers.js';
 import { ONLINE_TRAINERS } from '../data/pokemon.js';
@@ -127,26 +127,59 @@ export function renderOnlineLobby() {
   codeInput.addEventListener('input', () => { refreshRoomPreview(); });
   serverInput.addEventListener('change', () => { refreshRoomPreview(); });
 
+  const statusBlock = el('div', { class: 'online-status-block', role: 'status', 'aria-live': 'polite' });
+
   const setBusy = (busy) => {
     lobby.querySelectorAll('button,input').forEach((node) => { node.disabled = busy; });
   };
 
+  function showLoading(message) {
+    statusBlock.innerHTML = '';
+    statusBlock.appendChild(el('div', { class: 'online-loading' }, [
+      spinner({ size: 'md' }),
+      el('span', {}, [message]),
+    ]));
+  }
+
+  function showError(headline, detail, retryFn) {
+    statusBlock.innerHTML = '';
+    statusBlock.appendChild(el('div', { class: 'online-error', role: 'alert' }, [
+      el('div', { class: 'online-error-message' }, [
+        el('strong', {}, [headline]),
+        el('span', {}, [detail]),
+      ]),
+      retryFn ? el('button', {
+        class: 'online-error-retry',
+        type: 'button',
+        onClick: () => { clearStatus(); retryFn(); },
+      }, ['REINTENTAR']) : null,
+    ]));
+  }
+
+  function clearStatus() {
+    statusBlock.innerHTML = '';
+  }
+
   const create = async () => {
     try {
+      clearStatus();
       setBusy(true);
+      showLoading('Creando sala en el servidor...');
       playSfx('start');
       setOnlineServerUrl(serverInput.value);
       await createOnlineRoom({ name: nameInput.value, trainerId: selectedTrainerId, serverUrl: serverInput.value });
     } catch (error) {
       setBusy(false);
       refreshTrainerChoices();
-      toast(`Server: ${error.message}`, 'error');
+      showError('No pudimos crear la sala', error.message || 'Servidor no responde', create);
     }
   };
 
   const join = async () => {
     try {
+      clearStatus();
       setBusy(true);
+      showLoading(`Uniéndose a sala ${roomCode() || ''}...`);
       playSfx('start');
       setOnlineServerUrl(serverInput.value);
       if (takenTrainerIds.has(selectedTrainerId)) throw new Error('character-taken');
@@ -154,10 +187,11 @@ export function renderOnlineLobby() {
     } catch (error) {
       setBusy(false);
       refreshTrainerChoices();
-      const message = ['trainer-taken', 'character-taken'].includes(error.message)
-        ? 'Ese protagonista ya está elegido en esta sala'
-        : error.message;
-      toast(`Sala: ${message}`, 'error');
+      const trainerTaken = ['trainer-taken', 'character-taken'].includes(error.message);
+      const detail = trainerTaken
+        ? 'Ese protagonista ya está elegido en esta sala. Elige otro.'
+        : (error.message || 'Sala no disponible');
+      showError(trainerTaken ? 'Protagonista ocupado' : 'No pudimos unirnos', detail, trainerTaken ? null : join);
     }
   };
 
@@ -190,6 +224,7 @@ export function renderOnlineLobby() {
           joinButton,
         ]),
       ]),
+      statusBlock,
       el('div', { class: 'online-note' }, [
         'Internet desde tu Mac: ', el('strong', {}, ['make online']),
         '. Local/LAN: ', el('strong', {}, ['npm run server']),
@@ -273,7 +308,7 @@ function onlineResultPlayer(player, idx, duel) {
     el('div', { class: 'rival-final-team' }, team.map((inst) => el('span', {}, [miniIcon(inst.speciesId)]))),
     el('div', { class: 'rival-result-metrics' }, [
       el('span', {}, ['HP']),
-      el('strong', {}, [`${player.hp}/12`]),
+      el('strong', {}, [`${player.hp}/${RULES.STARTING_HP}`]),
       el('em', {}, [hpLost ? `-${hpLost}` : 'sin daño']),
     ]),
     income ? el('div', { class: 'rival-result-metrics' }, [

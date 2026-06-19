@@ -68,3 +68,19 @@ export function effectiveness(attackType, defenderTypes) {
   }
   return mult;
 }
+
+/**
+ * Range tagging — based on the Gen I-III physical/special split by type.
+ * Physical types pack a punch up close (melee); special types project
+ * energy (ranged). The combat targeting system uses this to decide
+ * whether an attack must hit the front-most enemy or can snipe deeper.
+ */
+const SPECIAL_TYPES = new Set(['fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy']);
+
+export function moveRange(type) {
+  return SPECIAL_TYPES.has(type) ? 'ranged' : 'melee';
+}
+
+export function isRangedType(type) {
+  return SPECIAL_TYPES.has(type);
+}

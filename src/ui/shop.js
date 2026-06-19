@@ -2,7 +2,7 @@
 // Lean layout: compact run state → one coach read → active team → shop.
 // Deeper tactical views stay available in the advanced drawer.
 
-import { effectiveMove, el, slotCard, itemSlotCard, tmSlotCard, typeBadge, miniIcon, toast, hideTooltip, showPokemonTooltip, moveTooltip } from './components.js';
+import { effectiveMove, el, slotCard, itemSlotCard, tmSlotCard, typeBadge, miniIcon, toast, hideTooltip, showPokemonTooltip, moveTooltip, uiAsset, statsPill } from './components.js';
 import {
   state,
   RULES,
@@ -36,8 +36,8 @@ import {
 } from '../state.js';
 import { computeSynergies, SYNERGIES_BY_TYPE } from '../data/synergies.js';
 import { TYPE_COLORS, TYPE_NAMES_ES, effectiveness } from '../data/types.js';
-import { TRAINER_SPRITE } from '../data/trainers.js';
-import { ANIMATED_FRONT, SPECIES, STATIC_FRONT } from '../data/pokemon.js';
+import { TRAINER_SPRITE, trainerBattleSlots } from '../data/trainers.js';
+import { ANIMATED_FRONT, lineEconomyProfile, SPECIES, STATIC_FRONT } from '../data/pokemon.js';
 import { ITEMS_BY_ID } from '../data/items.js';
 import { TMS_BY_ID } from '../data/tms.js';
 import { laneRole } from '../data/lanes.js';
@@ -54,6 +54,7 @@ export function renderPlay() {
       el('div', { class: 'prep-main-stack' }, [
         state.mode === 'rival' ? renderRivalDuelStrip() : renderLeagueStrip(),
         renderCoachBar(trainer),
+        renderEconomyDock(),
         renderTeamRow(),
         renderShopRow(),
         renderAdvancedShelf(trainer),
@@ -138,7 +139,7 @@ function rivalDuelTrainer(player, tone = '', label = 'RIVAL') {
     el('div', { class: 'rival-duel-copy' }, [
       el('span', {}, [player?.ready ? 'LISTO' : tone === 'active' ? 'TURNO' : label]),
       el('strong', {}, [player?.name ?? 'Jugador']),
-      el('em', {}, [`${player?.region ? `Gen ${player.generation} · ` : ''}HP ${player?.hp ?? 0}/12 · ${team.length}/5`]),
+      el('em', {}, [`${player?.region ? `Gen ${player.generation} · ` : ''}HP ${player?.hp ?? 0}/${RULES.STARTING_HP} · ${team.length}/5`]),
     ]),
     el('div', { class: 'rival-duel-team' },
       team.length
@@ -194,12 +195,12 @@ function renderLeagueMap() {
 // ── Header ───────────────────────────────────────────────────────────
 
 function renderHeader(trainer) {
-  const interest = Math.min(3, Math.floor(state.gold / 5));
+  const interest = Math.min(4, Math.floor(state.gold / 5));
   const rivalPlayer = state.mode === 'rival' ? currentRivalPlayer() : null;
   const opponent = state.mode === 'rival' ? currentRivalOpponent() : null;
   const totalRounds = state.mode === 'rival' ? state.rival.maxRounds : currentLeagueTrainers().length;
   const isOnline = state.rival?.transport === 'online';
-  const brandTitle = isOnline ? 'ONLINE' : state.mode === 'rival' ? 'RIVAL' : 'POKECHESS';
+  const brandTitle = isOnline ? 'ONLINE' : state.mode === 'rival' ? 'RIVAL' : 'POKÉ AUTOBATTLER';
   const brandSub = isOnline
     ? `${rivalPlayer?.name ?? 'Jugador'} · Sala ${state.rival?.online?.code ?? ''}`
     : state.mode === 'rival'
@@ -236,26 +237,20 @@ function renderHeader(trainer) {
     ]),
     el('div', { class: 'h-right' }, [
       el('div', { class: 'h-stats' }, [
-        el('span', { class: 'stat-pill gold' }, [
-          el('span', { class: 'stat-label' }, ['ORO']),
-          el('strong', {}, [String(state.gold)]),
-        ]),
-        el('span', { class: `stat-pill hp ${state.hp <= 3 ? 'low' : ''}` }, [
-          el('span', { class: 'stat-label' }, ['HP']),
-          el('strong', {}, [`${state.hp}/${RULES.STARTING_HP}`]),
-        ]),
-        el('span', { class: 'stat-pill interest' }, [
-          el('span', { class: 'stat-label' }, ['INT']),
-          el('strong', {}, [`+${interest}`]),
-        ]),
-        state.streak > 0 ? el('span', { class: 'stat-pill streak' }, [
-          el('span', { class: 'stat-label' }, ['RACHA']),
-          el('strong', {}, [`×${state.streak}`]),
-        ]) : null,
-        state.badges.length > 0 ? el('span', { class: 'stat-pill badge' }, [
-          el('span', { class: 'stat-label' }, ['INS']),
-          el('strong', {}, [String(state.badges.length)]),
-        ]) : null,
+        statsPill({ label: 'ORO', value: state.gold, tone: 'gold', icon: 'gold-coin' }),
+        statsPill({
+          label: 'HP',
+          value: `${state.hp}/${RULES.STARTING_HP}`,
+          tone: `hp${state.hp <= 3 ? ' low' : ''}`,
+          icon: 'hp-heart',
+        }),
+        statsPill({ label: 'INT', value: `+${interest}`, tone: 'interest', icon: 'interest-bank' }),
+        state.streak > 0
+          ? statsPill({ label: 'RACHA', value: `×${state.streak}`, tone: 'streak', icon: 'speed-yellow' })
+          : null,
+        state.badges.length > 0
+          ? statsPill({ label: 'INS', value: state.badges.length, tone: 'badge', icon: 'badge-medal' })
+          : null,
       ]),
       el('button', {
         class: 'btn btn-ghost btn-sm btn-icon',
@@ -264,6 +259,112 @@ function renderHeader(trainer) {
       }, ['?']),
     ]),
   ]);
+}
+
+function goldCost(value) {
+  return el('span', { class: 'btn-cost-chip' }, [
+    uiAsset('gold-coin', 'btn-cost-icon'),
+    el('strong', {}, [String(value)]),
+  ]);
+}
+
+function renderEconomyDock() {
+  const interest = Math.min(4, Math.floor(state.gold / 5));
+  const selection = economySelectionRead();
+  const projectedGold = selection.cost == null ? state.gold : state.gold - selection.cost;
+  return el('section', {
+    class: `prep-economy-dock ${selection.cost != null ? 'has-pending-cost' : ''} ${projectedGold < 0 ? 'is-broke' : ''}`,
+    'aria-label': 'Economía',
+  }, [
+    el('div', { class: 'wallet-card wallet-primary' }, [
+      uiAsset('gold-stack', 'wallet-art'),
+      el('div', { class: 'wallet-copy' }, [
+        el('span', {}, ['ORO']),
+        el('strong', {}, [String(state.gold)]),
+      ]),
+      el('span', { class: 'wallet-mini-chip' }, [`INT +${interest}`]),
+    ]),
+    // The reference cost chips (PKM 3 / OBJ-MT 2 / ROLL 1 / COUNTER 2)
+    // were removed: every action button (ROLL / COUNTER / shop card) already
+    // shows its own price chip. Keeping them here was duplicate noise.
+    el('div', { class: `wallet-selection ${selection.tone}` }, [
+      uiAsset(selection.asset, 'wallet-selection-art'),
+      el('div', { class: 'wallet-copy' }, [
+        el('span', {}, [selection.label]),
+        el('strong', {}, [selection.detail]),
+      ]),
+      selection.cost != null
+        ? el('span', { class: 'wallet-projection' }, [
+            '-',
+            String(selection.cost),
+            ' → ',
+            el('strong', {}, [String(projectedGold)]),
+          ])
+        : el('span', { class: 'wallet-projection neutral' }, [selection.meta]),
+    ]),
+  ]);
+}
+
+function economySelectionRead() {
+  if (state.selectedItemShopIdx != null) {
+    const slot = state.shop[state.selectedItemShopIdx];
+    const item = slot?.kind === 'item' ? ITEMS_BY_ID[slot.itemId] : null;
+    return {
+      label: 'ASIGNANDO OBJETO',
+      detail: item?.name ?? 'Objeto',
+      cost: RULES.ITEM_COST,
+      asset: 'buy-sparkle',
+      tone: 'item',
+    };
+  }
+  if (state.selectedTmShopIdx != null) {
+    const slot = state.shop[state.selectedTmShopIdx];
+    const tm = slot?.kind === 'tm' ? TMS_BY_ID[slot.tmId] : null;
+    return {
+      label: 'ASIGNANDO MT',
+      detail: tm?.move?.name ?? 'Movimiento',
+      cost: RULES.TM_COST,
+      asset: 'blue-glint',
+      tone: 'tm',
+    };
+  }
+  const selectedHeldItem = selectedHeldItemInfo();
+  if (selectedHeldItem) {
+    return {
+      label: 'MOVIENDO OBJETO',
+      detail: selectedHeldItem.item.name,
+      cost: null,
+      asset: 'reserve-crate',
+      meta: 'SIN COSTE',
+      tone: 'move',
+    };
+  }
+  if (state.shopLocked) {
+    return {
+      label: 'TIENDA BLOQUEADA',
+      detail: 'Se conserva',
+      cost: null,
+      asset: 'lock',
+      meta: 'LOCK ON',
+      tone: 'locked',
+    };
+  }
+  // Idle: keep the message short. Just two lines — what you can afford
+  // now, and (if applicable) how close you are to the next interest tier.
+  const interestNow = Math.min(4, Math.floor(state.gold / 5));
+  const nextThreshold = interestNow >= 4 ? null : (interestNow + 1) * 5;
+  const goldUntilNext = nextThreshold ? Math.max(0, nextThreshold - state.gold) : 0;
+  const affordable = Math.floor(state.gold / RULES.SHOP_COST);
+  return {
+    label: 'TIENDA',
+    detail: affordable === 0
+      ? 'Falta oro para comprar'
+      : `${affordable} ${affordable === 1 ? 'Pokémon disponible' : 'Pokémon disponibles'}`,
+    cost: null,
+    asset: 'shop-plaque',
+    meta: nextThreshold ? `+${goldUntilNext} → INT +${interestNow + 1}` : 'INT al tope',
+    tone: 'ready',
+  };
 }
 
 // ── Arena scene ──────────────────────────────────────────────────────
@@ -337,10 +438,12 @@ function renderTeamMiniIcons() {
 
 function renderRivalMiniIcons(trainer) {
   const items = [];
+  const slotsByLane = new Map(trainerBattleSlots(trainer).map((slot) => [slot.boardIdx, slot]));
   for (let i = 0; i < RULES.BENCH_SLOTS; i++) {
-    const speciesId = trainer.team[i];
+    const slot = slotsByLane.get(i);
+    const speciesId = slot?.speciesId;
     if (speciesId) {
-      const inst = { id: 'rival_' + i, speciesId, item: trainer.itemsByIdx?.[i] ?? null };
+      const inst = { id: 'rival_' + i, speciesId, item: slot.item ?? null, move: slot.move ?? null };
       const wrap = el('div', { class: 'mini-slot has rival' }, [miniIcon(speciesId)]);
       wrap.addEventListener('mouseenter', (e) => showPokemonTooltip(e, inst));
       wrap.addEventListener('mouseleave', hideTooltip);
@@ -474,10 +577,12 @@ function renderCoachBar(trainer) {
         }),
       ]),
     ]),
-    el('div', { class: 'coach-coverage' },
-      coverage.length
+    el('div', { class: 'coach-coverage' }, [
+      el('span', { class: 'coach-coverage-label' }, ['Tu presión']),
+      ...(coverage.length
         ? coverage.map((c) => typeBadge(c.type))
         : [el('span', { class: 'coach-muted' }, ['Neutral'])]),
+    ]),
     el('button', {
       class: 'coach-auto-btn',
       title: 'Ordenar equipo automaticamente',
@@ -496,7 +601,7 @@ function renderCommandCenter(trainer) {
   const coach = buildCoachRead(trainer, plan);
   const activeCount = state.bench.filter(Boolean).length;
   const reserveCount = state.reserve.filter(Boolean).length;
-  const interest = Math.min(3, Math.floor(state.gold / 5));
+  const interest = Math.min(4, Math.floor(state.gold / 5));
   const activeSyn = computeSynergies(state.bench).filter((s) => s.tier);
 
   return el('section', { class: `prep-command readiness-${plan.readiness.tone}` }, [
@@ -682,8 +787,8 @@ function buildTacticalPlan(trainer) {
   const bench = state.bench
     .map((inst, idx) => inst ? ({ idx, speciesId: inst.speciesId, species: SPECIES[inst.speciesId], move: effectiveMove(inst) }) : null)
     .filter(Boolean);
-  const enemies = trainer.team
-    .map((speciesId, idx) => ({ idx, speciesId, species: SPECIES[speciesId] }))
+  const enemies = trainerBattleSlots(trainer)
+    .map((slot) => ({ idx: slot.boardIdx, speciesId: slot.speciesId, species: SPECIES[slot.speciesId] }))
     .filter((e) => e.species);
 
   const coverage = Object.keys(TYPE_COLORS)
@@ -871,6 +976,7 @@ function renderActiveSlot(inst, i, targetingItem, targetingTm, targetingHeldItem
       return card;
 }
 
+
 function renderFormationGuide() {
   return el('div', { class: 'formation-guide', ariaLabel: 'Roles de posición' },
     Array.from({ length: RULES.BENCH_SLOTS }, (_, i) => {
@@ -956,22 +1062,10 @@ function pokemonShopHint(speciesId, trainer, evo = previewEvolutionForShop(speci
   const species = SPECIES[speciesId];
   if (!species) return null;
 
-  if (evo?.willEvolve) {
-    return {
-      label: 'EVOLUCIONA',
-      tone: 'evo',
-      priority: 98,
-      reason: `${SPECIES[evo.fromSpeciesId]?.name} evoluciona a ${SPECIES[evo.toSpeciesId]?.name}.`,
-    };
-  }
-  if (evo) {
-    return {
-      label: `EVO ${evo.after}/${evo.required}`,
-      tone: 'evo',
-      priority: 84,
-      reason: `Avanza la línea de ${SPECIES[evo.fromSpeciesId]?.name}.`,
-    };
-  }
+  // When evolution is detected, the animated slot-evolve-badge already
+  // communicates "EVO +1 / EVOLUCIONA" prominently — emitting an EVO hint
+  // chip here only duplicated the message and cluttered the card. Skip
+  // straight to the next informative category (counter / synergy / role).
 
   const pressure = movePressureAgainstTrainer(species.move, trainer);
   if (pressure.max >= 2) {
@@ -992,6 +1086,32 @@ function pokemonShopHint(speciesId, trainer, evo = previewEvolutionForShop(speci
       reason: synergy.activatesTier
         ? `Activa sinergia ${TYPE_NAMES_ES[synergy.type]}.`
         : `Acerca la sinergia ${TYPE_NAMES_ES[synergy.type]}.`,
+    };
+  }
+
+  const profile = lineEconomyProfile(speciesId);
+  if (profile.legendary) {
+    return {
+      label: 'LEYENDA',
+      tone: 'rare',
+      priority: 70,
+      reason: `${species.name} aparece tarde, pide muchas copias y tiene techo de equipo final.`,
+    };
+  }
+  if (profile.tier === 'elite') {
+    return {
+      label: 'TECHO',
+      tone: 'rare',
+      priority: 64,
+      reason: `${species.name} tiene stats o typing premium; no conviene comprarlo sin plan.`,
+    };
+  }
+  if (profile.tier === 'premium' && (species.rarity ?? 1) >= 3) {
+    return {
+      label: 'PREMIUM',
+      tone: 'rare',
+      priority: 58,
+      reason: `${species.name} escala bien, pero compite por economía de medio juego.`,
     };
   }
 
@@ -1129,7 +1249,7 @@ function renderShopRow() {
             playSfx('cancel');
             cancelSelectedItem();
           },
-        }, ['CANCELAR']) : null,
+        }, [uiAsset('cursor-left', 'btn-art'), el('span', {}, ['CANCELAR'])]) : null,
         el('button', {
           class: 'btn btn-sm btn-blue',
           dataset: { tour: 'counter' },
@@ -1142,7 +1262,7 @@ function renderShopRow() {
             }
             else toast('Necesitas oro', 'error');
           },
-        }, [`COUNTER ${RULES.COUNTER_SCOUT_COST}`]),
+        }, [uiAsset('counter-reticle', 'btn-art'), el('span', {}, ['COUNTER']), goldCost(RULES.COUNTER_SCOUT_COST)]),
         el('button', {
           class: `btn btn-sm ${state.shopLocked ? 'btn-blue' : 'btn-ghost'}`,
           title: 'Bloquea esta tienda hasta la próxima ronda',
@@ -1150,7 +1270,7 @@ function renderShopRow() {
             playSfx('lock');
             toggleShopLock();
           },
-        }, [state.shopLocked ? 'LOCK ON' : 'LOCK']),
+        }, [uiAsset(state.shopLocked ? 'lock' : 'unlock', 'btn-art'), el('span', {}, [state.shopLocked ? 'LOCK ON' : 'LOCK'])]),
         el('button', {
           class: 'btn btn-sm btn-ghost',
           disabled: state.gold < RULES.REROLL_COST,
@@ -1162,7 +1282,7 @@ function renderShopRow() {
             }
             else toast('Necesitas oro', 'error');
           },
-        }, [`ROLL ${RULES.REROLL_COST}`]),
+        }, [uiAsset('reroll', 'btn-art'), el('span', {}, ['ROLL']), goldCost(RULES.REROLL_COST)]),
       ]),
     ]),
     el('div', { class: 'prep-shop-row' }, [
@@ -1230,7 +1350,10 @@ function renderShopRow() {
             } else if (!readyRivalPlayer()) toast('Reúne al menos un Pokémon', 'error');
           } else if (!startBattle()) toast('Reúne al menos un Pokémon', 'error');
         },
-      }, [isRival ? '✓' : '⚔', el('span', {}, [isRival ? `${player?.name ?? 'JUGADOR'} LISTO` : '¡A COMBATIR!'])]),
+      }, [
+        uiAsset(isRival ? 'capture-emblem' : 'battle-slash', 'battle-icon'),
+        el('span', {}, [isRival ? `${player?.name ?? 'JUGADOR'} LISTO` : '¡A COMBATIR!']),
+      ]),
     ]),
   ]);
 }
@@ -1285,15 +1408,26 @@ function rivalRule(title, copy) {
 
 // ── Buy / DnD ───────────────────────────────────────────────────────
 
+function shakeShopSlot(shopIdx) {
+  const node = document.querySelector(`.slot[data-shop-idx="${shopIdx}"]`);
+  if (!node) return;
+  node.classList.remove('shake');
+  void node.offsetWidth;
+  node.classList.add('shake');
+  setTimeout(() => node.classList.remove('shake'), 460);
+}
+
 function onBuy(shopIdx) {
   const slot = state.shop[shopIdx];
   if (!slot) return;
   if (slot.kind === 'item') {
     if (state.gold < RULES.ITEM_COST) {
+      shakeShopSlot(shopIdx);
       toast('Necesitas más oro', 'error');
       return;
     }
     if (!state.bench.some(Boolean) && !state.reserve.some(Boolean)) {
+      shakeShopSlot(shopIdx);
       toast('Reúne Pokémon primero', 'error');
       return;
     }
@@ -1305,10 +1439,12 @@ function onBuy(shopIdx) {
   }
   if (slot.kind === 'tm') {
     if (state.gold < RULES.TM_COST) {
+      shakeShopSlot(shopIdx);
       toast('Necesitas más oro', 'error');
       return;
     }
     if (!state.bench.some(Boolean) && !state.reserve.some(Boolean)) {
+      shakeShopSlot(shopIdx);
       toast('Reúne Pokémon primero', 'error');
       return;
     }
@@ -1320,6 +1456,7 @@ function onBuy(shopIdx) {
   }
   const r = buyShop(shopIdx);
   if (!r.ok) {
+    shakeShopSlot(shopIdx);
     if (r.reason === 'gold') toast('Necesitas más oro', 'error');
     else if (r.reason === 'benchFull' || r.reason === 'rosterFull') toast('Equipo y reserva llenos · vende para hacer hueco', 'error');
     else if (r.reason === 'noTarget') toast('Equipa Pokémon primero', 'error');
@@ -1486,9 +1623,29 @@ function evoCutsceneSprite(speciesId, name, phase) {
   ]);
 }
 
+const ROSTER_DRAG_START_PX = 8;
+const ROSTER_DRAG_EDGE_SCROLL_PX = 72;
+const ROSTER_DRAG_MAX_SCROLL_PX = 14;
+let activeRosterPointerDrag = null;
+let suppressRosterClickUntil = 0;
+
 function attachRosterDnD(card, zone, idx) {
-  card.draggable = true;
+  const canDragSource = card.classList.contains('has-mon');
+  card.draggable = canDragSource;
+  card.classList.add('roster-dnd-slot');
+  card.classList.toggle('is-roster-draggable', canDragSource);
+  card.addEventListener('click', (e) => {
+    if (performance.now() <= suppressRosterClickUntil) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
   card.addEventListener('dragstart', (e) => {
+    if (!canDragSource) {
+      e.preventDefault();
+      return;
+    }
+    hideTooltip();
     card.classList.add('dragging');
     e.dataTransfer.setData('application/json', JSON.stringify({ zone, idx }));
     e.dataTransfer.setData('text/plain', `${zone}:${idx}`);
@@ -1516,4 +1673,183 @@ function attachRosterDnD(card, zone, idx) {
       swapRosterSlots(from.zone, Number(from.idx), zone, idx);
     }
   });
+  card.addEventListener('pointerdown', (e) => onRosterPointerDown(e, card, zone, idx));
+  card.addEventListener('pointermove', (e) => onRosterPointerMove(e, card));
+  card.addEventListener('pointerup', (e) => onRosterPointerUp(e, card));
+  card.addEventListener('pointercancel', (e) => cancelRosterPointerDrag(e, card));
+}
+
+function onRosterPointerDown(e, card, zone, idx) {
+  if (e.pointerType === 'mouse' || e.button !== 0) return;
+  if (!card.classList.contains('has-mon')) return;
+  if (e.target instanceof Element && e.target.closest('button')) return;
+  if (activeRosterPointerDrag) cleanupRosterPointerDrag(activeRosterPointerDrag);
+  activeRosterPointerDrag = {
+    pointerId: e.pointerId,
+    sourceZone: zone,
+    sourceIdx: idx,
+    card,
+    startX: e.clientX,
+    startY: e.clientY,
+    active: false,
+    ghost: null,
+    target: null,
+    offsetX: 0,
+    offsetY: 0,
+    lastX: e.clientX,
+    lastY: e.clientY,
+    scrollSpeed: 0,
+    scrollFrame: 0,
+  };
+  card.setPointerCapture?.(e.pointerId);
+}
+
+function onRosterPointerMove(e, card) {
+  const drag = activeRosterPointerDrag;
+  if (!drag || drag.card !== card || drag.pointerId !== e.pointerId) return;
+  if (!drag.active) {
+    const moved = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+    if (moved < ROSTER_DRAG_START_PX) return;
+    beginRosterPointerDrag(drag, e.clientX, e.clientY);
+  }
+  e.preventDefault();
+  moveRosterPointerGhost(drag, e.clientX, e.clientY);
+  updateRosterPointerTarget(drag, e.clientX, e.clientY);
+  updateRosterAutoScroll(drag, e.clientY);
+}
+
+function onRosterPointerUp(e, card) {
+  const drag = activeRosterPointerDrag;
+  if (!drag || drag.card !== card || drag.pointerId !== e.pointerId) return;
+  const wasActive = drag.active;
+  const target = wasActive ? (drag.target ?? rosterDropTargetFromPoint(e.clientX, e.clientY)) : null;
+  const to = parseRosterDropTarget(target);
+  cleanupRosterPointerDrag(drag);
+  if (!wasActive) return;
+  e.preventDefault();
+  suppressRosterClickUntil = performance.now() + 900;
+  if (!to || (to.zone === drag.sourceZone && to.idx === drag.sourceIdx)) return;
+  playSfx('formation');
+  swapRosterSlots(drag.sourceZone, drag.sourceIdx, to.zone, to.idx);
+}
+
+function cancelRosterPointerDrag(e, card) {
+  const drag = activeRosterPointerDrag;
+  if (!drag || drag.card !== card || drag.pointerId !== e.pointerId) return;
+  cleanupRosterPointerDrag(drag);
+}
+
+function beginRosterPointerDrag(drag, x, y) {
+  hideTooltip();
+  drag.active = true;
+  suppressRosterClickUntil = performance.now() + 900;
+  drag.card.classList.add('dragging', 'touch-drag-source');
+  document.body.classList.add('roster-touch-dragging');
+  const rect = drag.card.getBoundingClientRect();
+  drag.offsetX = rect.width / 2;
+  drag.offsetY = Math.min(rect.height * 0.48, 84);
+  const ghost = drag.card.cloneNode(true);
+  ghost.classList.add('roster-drag-ghost');
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  moveRosterPointerGhost(drag, x, y);
+}
+
+function moveRosterPointerGhost(drag, x, y) {
+  drag.lastX = x;
+  drag.lastY = y;
+  if (!drag.ghost) return;
+  const left = Math.round(x - drag.offsetX);
+  const top = Math.round(y - drag.offsetY);
+  drag.ghost.style.transform = `translate3d(${left}px, ${top}px, 0) scale(0.98)`;
+}
+
+function updateRosterPointerTarget(drag, x, y) {
+  const target = rosterDropTargetFromPoint(x, y);
+  if (target === drag.target) return;
+  drag.target?.classList.remove('drop-target');
+  drag.target = target;
+  const to = parseRosterDropTarget(target);
+  if (to && !(to.zone === drag.sourceZone && to.idx === drag.sourceIdx)) {
+    target.classList.add('drop-target');
+  }
+}
+
+function rosterDropTargetFromPoint(x, y) {
+  const safeX = Math.max(0, Math.min(window.innerWidth - 1, x));
+  const safeY = Math.max(0, Math.min(window.innerHeight - 1, y));
+  const node = document.elementFromPoint(safeX, safeY);
+  const direct = node instanceof Element ? node.closest('[data-roster-zone][data-roster-idx]') : null;
+  if (direct) return direct;
+
+  const hitPad = 28;
+  let best = null;
+  let bestDist = Infinity;
+  for (const slot of document.querySelectorAll('[data-roster-zone][data-roster-idx]')) {
+    const rect = slot.getBoundingClientRect();
+    const withinX = safeX >= rect.left - hitPad && safeX <= rect.right + hitPad;
+    const withinY = safeY >= rect.top - hitPad && safeY <= rect.bottom + hitPad;
+    if (!withinX || !withinY) continue;
+    const dx = safeX - (rect.left + rect.width / 2);
+    const dy = safeY - (rect.top + rect.height / 2);
+    const dist = dx * dx + dy * dy;
+    if (dist < bestDist) {
+      best = slot;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function updateRosterAutoScroll(drag, y) {
+  if (drag.target) {
+    drag.scrollSpeed = 0;
+    return;
+  }
+  const edge = Math.min(ROSTER_DRAG_EDGE_SCROLL_PX, window.innerHeight / 4);
+  let speed = 0;
+  if (y > window.innerHeight - edge) {
+    speed = ((y - (window.innerHeight - edge)) / edge) * ROSTER_DRAG_MAX_SCROLL_PX;
+  } else if (y < edge) {
+    speed = -(((edge - y) / edge) * ROSTER_DRAG_MAX_SCROLL_PX);
+  }
+  drag.scrollSpeed = Math.max(-ROSTER_DRAG_MAX_SCROLL_PX, Math.min(ROSTER_DRAG_MAX_SCROLL_PX, speed));
+  if (drag.scrollSpeed && !drag.scrollFrame) {
+    drag.scrollFrame = requestAnimationFrame(() => stepRosterAutoScroll(drag));
+  }
+}
+
+function stepRosterAutoScroll(drag) {
+  if (activeRosterPointerDrag !== drag || !drag.active || !drag.scrollSpeed) {
+    drag.scrollFrame = 0;
+    return;
+  }
+  window.scrollBy(0, drag.scrollSpeed);
+  moveRosterPointerGhost(drag, drag.lastX, drag.lastY);
+  updateRosterPointerTarget(drag, drag.lastX, drag.lastY);
+  drag.scrollFrame = requestAnimationFrame(() => stepRosterAutoScroll(drag));
+}
+
+function parseRosterDropTarget(target) {
+  if (!(target instanceof HTMLElement)) return null;
+  const idx = Number(target.dataset.rosterIdx);
+  const zone = target.dataset.rosterZone;
+  if (!zone || !Number.isFinite(idx)) return null;
+  return { zone, idx };
+}
+
+function cleanupRosterPointerDrag(drag) {
+  if (drag.scrollFrame) cancelAnimationFrame(drag.scrollFrame);
+  drag.target?.classList.remove('drop-target');
+  drag.ghost?.remove();
+  drag.card.classList.remove('dragging', 'touch-drag-source');
+  document.body.classList.remove('roster-touch-dragging');
+  try {
+    drag.card.releasePointerCapture?.(drag.pointerId);
+  } catch {
+    // Pointer capture can already be gone after a browser cancel.
+  }
+  if (activeRosterPointerDrag === drag) activeRosterPointerDrag = null;
 }

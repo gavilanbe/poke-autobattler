@@ -1,4 +1,4 @@
-// Procedural Web Audio score + semantic SFX for Pokechess.
+// Procedural Web Audio score + semantic SFX for Poké Autobattler.
 // The core motif is intentionally small so every scene can mutate it without
 // feeling like a separate song.
 

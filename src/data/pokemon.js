@@ -1,8 +1,12 @@
-// Pokémon roster — 15 evolution lines, ~40 individual species.
+import { EFFECT, effectiveness } from './types.js';
+
+// Pokémon roster — draftable evolution lines plus trainer-only bosses.
 // Each entry uses the Pokémon Showdown lowercase species ID as key.
 //
 // Mechanic: buying copies of an evolutionary line fills an evolution meter.
-// Stage 1 → 2 costs 2 extra copies; stage 2 → 3 costs 3 extra copies.
+// Copy requirements are economy-tuned from the line's rarity and final power:
+// cheap tempo lines evolve quickly, premium payoffs and legendary-tier lines
+// ask for more commitment.
 //
 // Rarity controls when a base form first appears in the shop. Evolved
 // forms are not buyable directly — you reach them via merging.
@@ -492,12 +496,18 @@ export const ONLINE_TRAINER_BY_ID = Object.fromEntries(ONLINE_TRAINERS.map((trai
 
 export const GENERATION_BASE_SPECIES = {
   0: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'vulpix', 'geodude', 'machop', 'sandshrew', 'abra', 'gastly', 'eevee', 'onix', 'snorlax', 'lapras', 'dratini'],
-  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'oddish', 'bellsprout', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'voltorb', 'vulpix', 'geodude', 'machop', 'diglett', 'grimer', 'sandshrew', 'abra', 'gastly', 'staryu', 'koffing', 'shellder', 'rhyhorn', 'dratini'],
+  1: ['caterpie', 'pidgey', 'rattata', 'magikarp', 'oddish', 'bellsprout', 'bulbasaur', 'charmander', 'squirtle', 'pikachu', 'voltorb', 'vulpix', 'geodude', 'machop', 'diglett', 'grimer', 'sandshrew', 'abra', 'gastly', 'eevee', 'staryu', 'koffing', 'magnemite', 'poliwag', 'shellder', 'rhyhorn', 'growlithe', 'onix', 'snorlax', 'lapras', 'dratini'],
   2: ['sentret', 'hoothoot', 'spinarak', 'hoppip', 'chikorita', 'cyndaquil', 'totodile', 'mareep', 'chinchou', 'teddiursa', 'tyrogue', 'wooper', 'phanpy', 'murkrow', 'misdreavus', 'houndour', 'swinub', 'heracross', 'sneasel', 'skarmory', 'larvitar'],
   3: ['zigzagoon', 'poochyena', 'taillow', 'wingull', 'lotad', 'treecko', 'torchic', 'mudkip', 'shroomish', 'nincada', 'makuhita', 'meditite', 'electrike', 'numel', 'ralts', 'aron', 'nosepass', 'duskull', 'swablu', 'spheal', 'trapinch'],
   4: ['bidoof', 'starly', 'budew', 'cherubi', 'turtwig', 'chimchar', 'piplup', 'shinx', 'buizel', 'shellos', 'cranidos', 'shieldon', 'skorupi', 'bronzor', 'drifloon', 'spiritomb', 'hippopotas', 'snover', 'riolu', 'gible'],
   5: ['patrat', 'pidove', 'sewaddle', 'tympole', 'snivy', 'tepig', 'oshawott', 'sandile', 'timburr', 'sawk', 'blitzle', 'darumaka', 'dwebble', 'drilbur', 'joltik', 'litwick', 'vanillite', 'cubchoo', 'axew', 'deino', 'larvesta'],
 };
+
+export const BASE_SPECIES_GENERATION = Object.freeze(Object.fromEntries(
+  Object.entries(GENERATION_BASE_SPECIES)
+    .filter(([generation]) => Number(generation) > 0)
+    .flatMap(([generation, ids]) => ids.map((id) => [id, Number(generation)])),
+));
 
 const STARTER_PACK_BLUEPRINTS = {
   garden: {
@@ -556,48 +566,325 @@ export function starterPacksForGeneration(generation = 1) {
   }));
 }
 
+const SYNERGY_BREAKPOINTS = {
+  normal: [2, 4],
+  fire: [2, 4],
+  water: [2, 4],
+  electric: [2, 3],
+  grass: [2, 3],
+  poison: [2, 3],
+  rock: [2, 3],
+  ice: [2],
+  ground: [2],
+  bug: [2],
+  psychic: [2],
+  steel: [2],
+  ghost: [2],
+  flying: [2],
+  dragon: [2],
+  fighting: [2],
+};
+
+const SHOP_RARITY_WEIGHTS = {
+  1: { 1: 7, 2: 2, 3: 0, 4: 0, 5: 0 },
+  2: { 1: 6, 2: 4, 3: 0, 4: 0, 5: 0 },
+  3: { 1: 5, 2: 4, 3: 2, 4: 0, 5: 0 },
+  4: { 1: 3, 2: 5, 3: 3, 4: 0, 5: 0 },
+  5: { 1: 2, 2: 5, 3: 4, 4: 1, 5: 0 },
+  6: { 1: 1, 2: 4, 3: 4, 4: 2, 5: 0 },
+  7: { 1: 1, 2: 3, 3: 4, 4: 3, 5: 1 },
+  8: { 1: 1, 2: 2, 3: 4, 4: 3, 5: 2 },
+  9: { 1: 1, 2: 1, 3: 4, 4: 3, 5: 3 },
+};
+
+const TYPE_IDS = Object.keys(EFFECT);
+const TYPE_ECONOMY_VALUE = {
+  normal: -2,
+  bug: -1,
+  grass: 0,
+  poison: 1,
+  flying: 1,
+  fire: 2,
+  water: 2,
+  electric: 3,
+  fighting: 3,
+  ice: 3,
+  rock: 3,
+  ground: 4,
+  psychic: 4,
+  dark: 5,
+  ghost: 5,
+  fairy: 6,
+  steel: 6,
+  dragon: 8,
+};
+
+export function allShopBaseSpeciesIds() {
+  return Object.entries(SPECIES)
+    .filter(([, sp]) => sp.rarity)
+    .map(([id]) => id);
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function offensiveTypeUtility(moveType) {
+  return TYPE_IDS.reduce((score, defenderType) => {
+    const mult = effectiveness(moveType, [defenderType]);
+    if (mult >= 2) return score + 1.1;
+    if (mult === 0) return score - 1.1;
+    if (mult < 1) return score - 0.3;
+    return score;
+  }, 0);
+}
+
+function defensiveTypeUtility(types) {
+  return TYPE_IDS.reduce((score, attackType) => {
+    const mult = effectiveness(attackType, types);
+    if (mult === 0) return score + 1.8;
+    if (mult < 1) return score + 0.5;
+    if (mult > 1) return score - (mult >= 4 ? 1.6 : 1);
+    return score;
+  }, 0);
+}
+
+export function typeUtilityScore(speciesOrId) {
+  const species = typeof speciesOrId === 'string' ? SPECIES[speciesOrId] : speciesOrId;
+  if (!species) return 0;
+  const typeValue = species.types.reduce((sum, type) => sum + (TYPE_ECONOMY_VALUE[type] ?? 0), 0);
+  const chartValue = offensiveTypeUtility(species.move.type) + defensiveTypeUtility(species.types);
+  return Math.round(clamp(typeValue * 0.45 + chartValue * 0.35, -4, 14));
+}
+
+export function speciesPowerScore(speciesOrId) {
+  const species = typeof speciesOrId === 'string' ? SPECIES[speciesOrId] : speciesOrId;
+  if (!species) return 0;
+  const stabBonus = species.types.includes(species.move.type) ? 8 : 0;
+  const dualTypeBonus = species.types.length > 1 ? 8 : 0;
+  return Math.round(
+    species.stats.hp * 0.45 +
+    species.stats.atk * 0.9 +
+    species.stats.spd * 0.35 +
+    species.move.power * 1.1 +
+    (species.stage ?? 1) * 6 +
+    stabBonus +
+    dualTypeBonus +
+    typeUtilityScore(species),
+  );
+}
+
+function lineIdsFrom(speciesId) {
+  const ids = [];
+  const seen = new Set();
+  let cur = speciesId;
+  while (cur && SPECIES[cur] && !seen.has(cur)) {
+    ids.push(cur);
+    seen.add(cur);
+    cur = SPECIES[cur].evolvesTo;
+  }
+  return ids;
+}
+
+function baseSpeciesForLine(speciesId) {
+  return allShopBaseSpeciesIds().find((baseId) => isEvolutionAncestor(baseId, speciesId)) ?? speciesId;
+}
+
+export function lineEconomyProfile(speciesId) {
+  const baseId = baseSpeciesForLine(speciesId);
+  const chain = lineIdsFrom(baseId);
+  const base = SPECIES[baseId];
+  const finalId = chain.at(-1) ?? baseId;
+  const scores = chain.map((id) => speciesPowerScore(id));
+  const ceilingScore = Math.max(...scores, 0);
+  const baseRarity = base?.rarity ?? 1;
+  const legendary = baseRarity >= 5;
+  const payoff = baseId === 'magikarp';
+  let tier = 'stable';
+  if (legendary) tier = 'legendary';
+  else if (ceilingScore >= 250 || baseRarity >= 4) tier = 'elite';
+  else if (ceilingScore >= 232 || baseRarity >= 3) tier = 'premium';
+  else if (ceilingScore <= 205) tier = 'tempo';
+  return { baseId, finalId, chain, baseRarity, ceilingScore, tier, legendary, payoff };
+}
+
+function economyTierMultiplier(speciesId, options = {}) {
+  const profile = lineEconomyProfile(speciesId);
+  const ownedLine = rosterInstances(options).some((inst) =>
+    isEvolutionAncestor(profile.baseId, inst.speciesId));
+  const map = {
+    legendary: options.forceCounter ? 0.34 : 0.18,
+    elite: 0.76,
+    premium: 0.92,
+    stable: 1,
+    tempo: 1.12,
+  };
+  let multiplier = map[profile.tier] ?? 1;
+  if (profile.payoff) multiplier *= ownedLine ? 1.08 : 0.84;
+  if (ownedLine && profile.legendary) multiplier *= 2.05;
+  return multiplier;
+}
+
+function primaryBaseSpeciesIds(generation) {
+  if (Number(generation) === 0) return allShopBaseSpeciesIds();
+  return GENERATION_BASE_SPECIES[generation] ?? GENERATION_BASE_SPECIES[1] ?? GENERATION_BASE_SPECIES[0];
+}
+
+function rosterInstances(options = {}) {
+  return [...(options.bench ?? []), ...(options.reserve ?? [])].filter(Boolean);
+}
+
+function activeInstances(options = {}) {
+  return (options.bench ?? []).filter(Boolean);
+}
+
+function lineProgressMultiplier(speciesId, roster) {
+  let best = 1;
+  for (const inst of roster) {
+    const current = SPECIES[inst.speciesId];
+    if (!current?.evolvesTo) continue;
+    if (!isEvolutionAncestor(speciesId, inst.speciesId)) continue;
+    const required = evolutionRequirement(inst.speciesId);
+    const after = (inst.evoProgress ?? 0) + 1;
+    best = Math.max(best, after >= required ? 3.1 : 2.1);
+  }
+  return best;
+}
+
+function typeCountsForActive(active) {
+  const seenSpecies = new Set();
+  const counts = {};
+  for (const inst of active) {
+    const species = SPECIES[inst.speciesId];
+    if (!species || seenSpecies.has(species.name)) continue;
+    seenSpecies.add(species.name);
+    for (const type of species.types) counts[type] = (counts[type] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function synergyMultiplier(species, active) {
+  const counts = typeCountsForActive(active);
+  let multiplier = 1;
+  for (const type of species.types) {
+    const count = counts[type] ?? 0;
+    const breakpoints = SYNERGY_BREAKPOINTS[type] ?? [];
+    if (count > 0) multiplier += 0.14;
+    if (breakpoints.some((target) => count < target && count + 1 >= target)) multiplier += 0.62;
+    else if (breakpoints.some((target) => count + 1 === target - 1)) multiplier += 0.22;
+  }
+  return Math.min(2.25, multiplier);
+}
+
+function matchupMultiplier(species, trainer, forceCounter = false) {
+  const enemies = (trainer?.team ?? []).map((id) => SPECIES[id]).filter(Boolean);
+  if (!enemies.length) return 1;
+  const scores = enemies.map((enemy) => effectiveness(species.move.type, enemy.types));
+  const max = Math.max(...scores);
+  const avg = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  if (forceCounter && max >= 2) return 3;
+  if (max >= 2 && avg >= 1.25) return 1.85;
+  if (max >= 2) return 1.48;
+  if (avg > 1.1) return 1.22;
+  if (max === 0 && avg < 0.8) return 0.72;
+  return 1;
+}
+
+function formationMultiplier(species, active) {
+  const offense = species.stats.atk + species.move.power;
+  const durable = species.stats.hp >= 58 || species.types.some((type) => ['rock', 'steel', 'ground', 'water', 'normal'].includes(type));
+  const hasDurable = active.some((inst) => {
+    const sp = SPECIES[inst.speciesId];
+    return sp && (sp.stats.hp >= 58 || sp.types.some((type) => ['rock', 'steel', 'ground', 'water', 'normal'].includes(type)));
+  });
+  const hasCarry = active.some((inst) => {
+    const sp = SPECIES[inst.speciesId];
+    return sp && sp.stats.atk + sp.move.power >= 86;
+  });
+
+  let multiplier = 1;
+  if (active.length < 3 && species.stats.hp >= 42) multiplier *= 1.18;
+  if (!hasDurable && durable) multiplier *= 1.32;
+  if (!hasCarry && offense >= 86) multiplier *= 1.25;
+  if (active.length >= 3 && active.length < 5 && species.stats.spd >= 70) multiplier *= 1.12;
+  return multiplier;
+}
+
+function contextualShopWeight(speciesId, options = {}) {
+  const species = SPECIES[speciesId];
+  const roster = rosterInstances(options);
+  const active = activeInstances(options);
+  return lineProgressMultiplier(speciesId, roster)
+    * synergyMultiplier(species, active)
+    * matchupMultiplier(species, options.trainer, options.forceCounter)
+    * formationMultiplier(species, active);
+}
+
 /**
- * Returns the pool of base-form species available in the shop for a given round.
- * Higher-rarity species become more common as the run progresses.
+ * Returns the weighted pool of base-form species available in the shop.
+ * Shops are generation-bounded by default; includeGlobal is only for explicit
+ * mixed-pool modes/debug. Within that pool, evolutions, synergies, counters,
+ * and missing team roles get more tickets. Duplicates are intentional weights.
  * @param {number} round - 1-indexed
  * @param {number} generation - generation-specific pool, defaults to Kanto
+ * @param {{ trainer?: any, bench?: any[], reserve?: any[], includeGlobal?: boolean, forceCounter?: boolean }} options
  * @returns {string[]} weighted pool of species IDs (duplicates = higher prob)
  */
-export function shopPool(round, generation = 0) {
-  /** weight per rarity for each round bracket */
-  const weights = {
-    1: { 1: 7, 2: 2, 3: 0, 4: 0, 5: 0 },
-    2: { 1: 6, 2: 4, 3: 0, 4: 0, 5: 0 },
-    3: { 1: 5, 2: 4, 3: 2, 4: 0, 5: 0 },
-    4: { 1: 3, 2: 5, 3: 3, 4: 0, 5: 0 },
-    5: { 1: 2, 2: 5, 3: 4, 4: 1, 5: 0 },
-    6: { 1: 1, 2: 4, 3: 4, 4: 2, 5: 0 },
-    7: { 1: 1, 2: 3, 3: 4, 4: 3, 5: 1 },
-    8: { 1: 1, 2: 2, 3: 4, 4: 3, 5: 2 },
-    9: { 1: 1, 2: 1, 3: 4, 4: 3, 5: 3 },
-  };
-  const w = weights[Math.min(round, 9)] ?? weights[9];
-  const generationPool = new Set(GENERATION_BASE_SPECIES[generation] ?? GENERATION_BASE_SPECIES[0]);
+export function shopPool(round, generation = 0, options = {}) {
+  const w = SHOP_RARITY_WEIGHTS[Math.min(round, 9)] ?? SHOP_RARITY_WEIGHTS[9];
+  const primaryPool = new Set(primaryBaseSpeciesIds(generation));
+  const allowGlobal = options.includeGlobal === true || Number(generation) === 0;
+  const candidateIds = allowGlobal ? allShopBaseSpeciesIds() : [...primaryPool];
+  const rarityCounts = candidateIds.reduce((counts, id) => {
+    const rarity = SPECIES[id]?.rarity;
+    if (rarity) counts[rarity] = (counts[rarity] ?? 0) + 1;
+    return counts;
+  }, {});
   const pool = [];
-  for (const [id, sp] of Object.entries(SPECIES)) {
-    if (!sp.rarity) continue; // only base forms with explicit rarity are shop-eligible
-    if (!generationPool.has(id)) continue;
-    const repeat = w[sp.rarity] ?? 0;
+  for (const id of candidateIds) {
+    const sp = SPECIES[id];
+    if (!sp?.rarity) continue;
+    const rarityWeight = w[sp.rarity] ?? 0;
+    if (rarityWeight <= 0) continue;
+    const generationWeight = allowGlobal && Number(generation) !== 0 && !primaryPool.has(id) ? 1 : 10;
+    const rarityPopulationScale = 1 / Math.max(1, rarityCounts[sp.rarity] ?? 1);
+    const repeat = Math.max(0, Math.round(
+      rarityWeight *
+      generationWeight *
+      rarityPopulationScale *
+      economyTierMultiplier(id, options) *
+      contextualShopWeight(id, options),
+    ));
     for (let i = 0; i < repeat; i++) pool.push(id);
   }
-  return pool;
+  return pool.length ? pool : [...primaryPool];
 }
 
 /**
  * All shop-eligible (base form) species IDs.
  */
-export const BASE_SPECIES_IDS = [...GENERATION_BASE_SPECIES[0]];
+export const BASE_SPECIES_IDS = allShopBaseSpeciesIds();
 
 export function evolutionRequirement(speciesId) {
   const species = SPECIES[speciesId];
   const toSpecies = species?.evolvesTo ? SPECIES[species.evolvesTo] : null;
   if (!species || !toSpecies) return 0;
-  return Math.max(2, toSpecies.stage);
+  const profile = lineEconomyProfile(speciesId);
+  const targetScore = speciesPowerScore(toSpecies);
+  const targetIsFinal = !toSpecies.evolvesTo;
+  let required = Math.max(2, toSpecies.stage);
+
+  if (profile.legendary) required += targetIsFinal ? 2 : 1;
+  else if (targetIsFinal && targetScore >= 250) required += 1;
+  else if (targetIsFinal && profile.baseRarity >= 4 && targetScore >= 225) required += 1;
+  else if (targetIsFinal && profile.baseRarity >= 3 && targetScore >= 235) required += 1;
+
+  if (profile.payoff && targetIsFinal) required += 1;
+  // Cap at 4 copies. The previous cap of 5 was numerically unreachable in
+  // a 9-round run for any non-rare line: shop pool dilution + 5 slots/round
+  // means you'd see ~10 copies of each common species across the whole run,
+  // and concentrating them on a single line was nearly impossible.
+  return Math.max(2, Math.min(4, required));
 }
 
 export function isEvolutionAncestor(ancestorId, speciesId) {

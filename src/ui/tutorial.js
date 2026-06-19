@@ -2,7 +2,7 @@
 // It runs on top of the prep screen, points at real UI areas, and asks
 // small strategy questions so the player learns what each decision means.
 
-import { el } from './components.js';
+import { createModal, el } from './components.js';
 
 const STORAGE_KEY = 'coliseo:tutorialSeen:v2';
 
@@ -139,7 +139,7 @@ const TOUR_STEPS = [
   },
 ];
 
-let modalEl = null;
+let modal = null;
 let focusEl = null;
 let stepIndex = 0;
 let answers = {};
@@ -152,23 +152,26 @@ export function maybeAutoOpen() {
 }
 
 export function openTutorial({ manual = false } = {}) {
-  if (modalEl) return;
+  if (modal) return;
   stepIndex = 0;
   answers = {};
-  modalEl = el('div', {
-    class: 'modal-overlay tutorial-overlay',
-    onClick: (e) => { if (manual && e.target === modalEl) close(); },
+  modal = createModal({
+    title: 'Tutorial de Poké Autobattler',
+    className: 'tutorial-overlay',
+    cardClassName: 'tutorial-card tutorial-tour-card',
+    dismissOnBackdrop: manual,
+    body: [],
+    onClose: () => {
+      clearFocus();
+      modal = null;
+      if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, '1');
+    },
   });
-  document.body.appendChild(modalEl);
   render();
 }
 
 function close() {
-  if (!modalEl) return;
-  clearFocus();
-  if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, '1');
-  modalEl.remove();
-  modalEl = null;
+  modal?.close();
 }
 
 function nextStep() {
@@ -187,10 +190,10 @@ function answerStep(optionIndex) {
 }
 
 function render() {
-  if (!modalEl) return;
+  if (!modal) return;
   const seq = ++renderSeq;
   clearFocus();
-  modalEl.innerHTML = '';
+  modal.card.innerHTML = '';
 
   const step = TOUR_STEPS[stepIndex];
   const target = document.querySelector(step.selector);
@@ -203,7 +206,7 @@ function render() {
 
   const selectedAnswer = answers[stepIndex];
   const selectedOption = selectedAnswer != null ? step.quiz.options[selectedAnswer] : null;
-  const card = el('div', { class: 'modal-card tutorial-card tutorial-tour-card' }, [
+  const cardChildren = [
     el('div', { class: 'tutorial-progress' }, [
       ...TOUR_STEPS.map((_, i) =>
         el('span', { class: `tut-pip ${i === stepIndex ? 'cur' : ''} ${i < stepIndex ? 'done' : ''}` })),
@@ -215,11 +218,13 @@ function render() {
       ...step.body.map((p) => el('p', {}, [p])),
       target ? null : el('p', { class: 'tutorial-missing' }, ['Entra en preparación para ver este punto señalado sobre la interfaz.']),
     ]),
-    el('div', { class: 'tutorial-decision' }, [
+    el('div', { class: 'tutorial-decision', role: 'radiogroup', 'aria-label': step.quiz.question }, [
       el('strong', {}, [step.quiz.question]),
       el('div', { class: 'tutorial-choice-grid' }, step.quiz.options.map((option, idx) =>
         el('button', {
           class: `tutorial-choice ${selectedAnswer === idx ? 'selected' : ''}`,
+          role: 'radio',
+          'aria-checked': selectedAnswer === idx ? 'true' : 'false',
           onClick: () => answerStep(idx),
         }, [option.label]))),
       step.action ? el('button', {
@@ -240,9 +245,8 @@ function render() {
         : el('button', { class: 'btn btn-primary', onClick: close }, ['Lo pillé']),
       el('button', { class: 'btn btn-ghost btn-sm tut-skip', onClick: close }, ['Cerrar']),
     ]),
-  ]);
-
-  modalEl.appendChild(card);
+  ];
+  cardChildren.forEach((node) => modal.card.appendChild(node));
 }
 
 function clearFocus() {
@@ -253,7 +257,7 @@ function clearFocus() {
 }
 
 function placeFocus(target) {
-  if (!modalEl || !target) return;
+  if (!modal || !target) return;
   const rect = target.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   focusEl = el('div', {
@@ -267,5 +271,5 @@ function placeFocus(target) {
   }, [
     el('span', {}, ['MIRA AQUÍ']),
   ]);
-  modalEl.appendChild(focusEl);
+  modal.overlay.appendChild(focusEl);
 }

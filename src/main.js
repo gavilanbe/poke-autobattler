@@ -17,7 +17,7 @@ import { renderBattle } from './ui/battle.js';
 import { renderGameOver, renderVictory } from './ui/result.js';
 import { renderRivalGameOver, renderRivalHandoff } from './ui/rival.js';
 import { renderOnlineLobby, renderOnlineResult } from './ui/online.js';
-import { hideTooltip } from './ui/components.js';
+import { hideTooltip, floatNumber } from './ui/components.js';
 import { maybeAutoOpen } from './ui/tutorial.js';
 import { installAudioUX, playSfx, setMusicScene } from './audio/music.js';
 
@@ -31,13 +31,13 @@ let battleTransitionOverlay = null;
 let battleTransitionSeq = 0;
 installAudioUX();
 
-window.pokechessCheat = {
+window.pokeAutobattlerCheat = {
   unlockGenerations: unlockAllLeagueGenerationsCheat,
   unlockGeneration: unlockLeagueGenerationCheat,
   lockGenerations: clearLeagueGenerationCheat,
   unlockedGenerations: unlockedLeagueGenerations,
 };
-window.coliseoCheat = window.pokechessCheat;
+window.coliseoCheat = window.pokeAutobattlerCheat;
 
 function render(s) {
   const phaseChanged = s.phase !== currentPhase;
@@ -165,3 +165,40 @@ function createBattleTransitionOverlay() {
 
 subscribe(render);
 render(state);
+
+// Float "+N" / "-N" popups when gold or HP change in the shop, plus a
+// pop-in animation when a new Pokémon arrives in bench/reserve. Battle
+// owns its own DOM and runs damage popups internally, so we skip it.
+function snapshotBenchIds(s) {
+  const ids = new Set();
+  (s.bench ?? []).forEach((inst) => inst?.id && ids.add(inst.id));
+  (s.reserve ?? []).forEach((inst) => inst?.id && ids.add(inst.id));
+  return ids;
+}
+let lastDiff = { phase: state.phase, gold: state.gold, hp: state.hp, benchIds: snapshotBenchIds(state) };
+subscribe((s) => {
+  const prev = lastDiff;
+  const nextBenchIds = snapshotBenchIds(s);
+  lastDiff = { phase: s.phase, gold: s.gold, hp: s.hp, benchIds: nextBenchIds };
+  if (s.phase !== prev.phase || s.phase !== 'shop') return;
+  requestAnimationFrame(() => {
+    const goldDelta = s.gold - prev.gold;
+    if (goldDelta !== 0) {
+      const target = document.querySelector('.stat-pill.gold');
+      floatNumber(target, (goldDelta > 0 ? '+' : '') + goldDelta, goldDelta > 0 ? 'gain' : 'loss');
+    }
+    const hpDelta = s.hp - prev.hp;
+    if (hpDelta !== 0) {
+      const target = document.querySelector('.stat-pill.hp');
+      floatNumber(target, (hpDelta > 0 ? '+' : '') + hpDelta, hpDelta > 0 ? 'heal' : 'loss');
+    }
+    // Pop-in any slot whose instance id wasn't in the prior snapshot.
+    nextBenchIds.forEach((id) => {
+      if (prev.benchIds.has(id)) return;
+      const node = document.querySelector(`.slot[data-inst-id="${id}"]`);
+      if (!node) return;
+      node.classList.add('just-arrived');
+      setTimeout(() => node.classList.remove('just-arrived'), 700);
+    });
+  });
+});

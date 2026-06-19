@@ -6,13 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 import { ITEMS } from './src/data/items.js';
 import { TMS } from './src/data/tms.js';
-import { ONLINE_TRAINER_BY_ID, ONLINE_TRAINERS, SPECIES, shopPool, starterPacksForGeneration } from './src/data/pokemon.js';
+import { BASE_SPECIES_GENERATION, ONLINE_TRAINER_BY_ID, ONLINE_TRAINERS, SPECIES, shopPool, starterPacksForGeneration } from './src/data/pokemon.js';
 import { adjustRankedDamage, adjustRankedIncome } from './src/data/ranked.js';
 import { simulateRealtime } from './src/game/battle-realtime.js';
 import { createRng } from './src/game/rng.js';
 
 const PORT = Number(process.env.PORT || 8787);
-const SERVE_CLIENT = process.env.POKECHESS_SERVE_CLIENT === '1';
+const SERVE_CLIENT = process.env.POKE_AUTOBATTLER_SERVE_CLIENT === '1';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
 const MIME_TYPES = new Map([
@@ -29,7 +29,7 @@ const MIME_TYPES = new Map([
   ['.woff', 'font/woff'],
   ['.woff2', 'font/woff2'],
 ]);
-const STARTING_HP = 12;
+const STARTING_HP = 16;
 const STARTING_GOLD = 5;
 const SHOP_SLOTS = 5;
 const BENCH_SLOTS = 5;
@@ -39,8 +39,17 @@ const MAX_ONLINE_PLAYERS = 5;
 const ITEM_SHOP_CHANCE = 0.18;
 const TM_SHOP_CHANCE = 0.16;
 const ROOM_TTL_MS = 1000 * 60 * 60 * 6;
+const SELL_REFUND = 1;
+const MAX_ID_LENGTH = 64;
 
 const rooms = new Map();
+const ITEM_IDS = new Set(ITEMS.map((item) => item.id));
+const TM_IDS = new Set(TMS.map((tm) => tm.id));
+const PRE_EVOLUTION_BY_ID = Object.freeze(Object.fromEntries(
+  Object.entries(SPECIES)
+    .filter(([, species]) => species.evolvesTo)
+    .map(([id, species]) => [species.evolvesTo, id])
+));
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -254,10 +263,17 @@ function rotate(arr, offset) {
   return arr.slice(pos).concat(arr.slice(0, pos));
 }
 
-function createShop(room, player) {
+function createShop(room, player, previousShop = [], locked = false) {
   const rng = makeRng(room);
-  const pool = shopPool(room.round, player?.generation ?? 1);
-  return Array.from({ length: SHOP_SLOTS }, () => {
+  const pool = shopPool(room.round, player?.generation ?? 1, {
+    bench: player?.bench ?? [],
+    reserve: player?.reserve ?? [],
+  });
+  return Array.from({ length: SHOP_SLOTS }, (_, i) => {
+    if (locked && previousShop?.[i]) {
+      const preserved = safeShopSlot(player, previousShop[i]);
+      if (preserved) return preserved;
+    }
     const roll = rng.float();
     if (roll < ITEM_SHOP_CHANCE) return { kind: 'item', id: randomUUID(), itemId: pick(rng, ITEMS).id };
     if (roll < ITEM_SHOP_CHANCE + TM_SHOP_CHANCE) return { kind: 'tm', id: randomUUID(), tmId: pick(rng, TMS).id };
@@ -265,32 +281,117 @@ function createShop(room, player) {
   });
 }
 
-function safeInstance(inst) {
-  if (!inst || !SPECIES[inst.speciesId]) return null;
+function clampInt(value, min, max, fallback = min) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(number)));
+}
+
+function cleanId(value, fallback = randomUUID()) {
+  const id = String(value || '').trim();
+  return id ? id.slice(0, MAX_ID_LENGTH) : fallback;
+}
+
+function lineBaseId(speciesId) {
+  let current = speciesId;
+  const seen = new Set();
+  while (PRE_EVOLUTION_BY_ID[current] && !seen.has(current)) {
+    seen.add(current);
+    current = PRE_EVOLUTION_BY_ID[current];
+  }
+  return current;
+}
+
+function speciesAllowedForPlayer(player, speciesId) {
+  const baseId = lineBaseId(speciesId);
+  return BASE_SPECIES_GENERATION[baseId] === (player?.generation ?? 1);
+}
+
+function sameMove(a, b) {
+  if (!a || !b) return false;
+  return String(a.name) === String(b.name)
+    && String(a.type) === String(b.type)
+    && Number(a.power) === Number(b.power);
+}
+
+function sanitizeMove(speciesId, move) {
+  if (!move || !move.name || !move.type) return null;
+  const incoming = {
+    name: String(move.name).slice(0, 40),
+    type: String(move.type).slice(0, 20),
+    power: clampInt(move.power, 1, 120, 0),
+  };
+  const naturalMove = SPECIES[speciesId]?.move;
+  if (sameMove(incoming, naturalMove)) return { ...naturalMove };
+
+  const tmId = String(move.tmId || '');
+  const tmById = tmId ? TMS.find((tm) => tm.id === tmId) : null;
+  if (tmById && sameMove(incoming, tmById.move)) return { ...tmById.move, tmId: tmById.id };
+
+  const tm = TMS.find((candidate) => sameMove(incoming, candidate.move));
+  return tm ? { ...tm.move, tmId: tm.id } : null;
+}
+
+function safeInstance(player, inst) {
+  const speciesId = String(inst?.speciesId || '');
+  if (!inst || !SPECIES[speciesId] || !speciesAllowedForPlayer(player, speciesId)) return null;
+  const itemId = String(inst.item || '');
+  const evoCap = SPECIES[speciesId].evolvesTo ? 12 : 0;
   return {
-    id: String(inst.id || randomUUID()),
-    speciesId: inst.speciesId,
-    item: inst.item || null,
-    evoProgress: Number(inst.evoProgress || 0),
-    move: inst.move && inst.move.name && inst.move.type
-      ? { name: String(inst.move.name), type: String(inst.move.type), power: Number(inst.move.power || 0) }
-      : null,
+    id: cleanId(inst.id),
+    speciesId,
+    item: ITEM_IDS.has(itemId) ? itemId : null,
+    evoProgress: clampInt(inst.evoProgress, 0, evoCap, 0),
+    move: sanitizeMove(speciesId, inst.move),
   };
 }
 
-function safeSlots(slots, size) {
+function safeSlots(player, slots, size) {
   const src = Array.isArray(slots) ? slots : [];
-  return Array.from({ length: size }, (_, i) => safeInstance(src[i]));
+  return Array.from({ length: size }, (_, i) => safeInstance(player, src[i]));
+}
+
+function safeShopSlot(player, slot) {
+  if (!slot || typeof slot !== 'object') return null;
+  const kind = String(slot.kind || '');
+  const id = cleanId(slot.id);
+
+  if (kind === 'item') {
+    const itemId = String(slot.itemId || '');
+    return ITEM_IDS.has(itemId) ? { kind, id, itemId } : null;
+  }
+  if (kind === 'tm') {
+    const tmId = String(slot.tmId || '');
+    return TM_IDS.has(tmId) ? { kind, id, tmId } : null;
+  }
+  if (kind === 'pokemon') {
+    const speciesId = String(slot.speciesId || '');
+    if (!SPECIES[speciesId] || SPECIES[speciesId].stage !== 1 || !speciesAllowedForPlayer(player, speciesId)) return null;
+    return { kind, id, speciesId };
+  }
+  return null;
+}
+
+function safeShop(player, shop) {
+  const src = Array.isArray(shop) ? shop : [];
+  return Array.from({ length: SHOP_SLOTS }, (_, i) => safeShopSlot(player, src[i]));
+}
+
+function rosterCount(player) {
+  return [...(player?.bench ?? []), ...(player?.reserve ?? [])].filter(Boolean).length;
 }
 
 function applySnapshot(player, snapshot = {}) {
-  player.gold = Math.max(0, Math.min(99, Number(snapshot.gold ?? player.gold)));
-  player.bench = safeSlots(snapshot.bench ?? player.bench, BENCH_SLOTS);
-  player.reserve = safeSlots(snapshot.reserve ?? player.reserve, RESERVE_SLOTS);
-  player.shop = Array.from({ length: SHOP_SLOTS }, (_, i) => snapshot.shop?.[i] ?? player.shop[i] ?? null);
+  const currentGold = clampInt(player.gold, 0, 99, STARTING_GOLD);
+  const sellGainCap = rosterCount(player) * SELL_REFUND;
+  const maxGold = Math.min(99, currentGold + sellGainCap);
+  player.gold = clampInt(snapshot.gold ?? currentGold, 0, maxGold, currentGold);
+  player.bench = safeSlots(player, snapshot.bench ?? player.bench, BENCH_SLOTS);
+  player.reserve = safeSlots(player, snapshot.reserve ?? player.reserve, RESERVE_SLOTS);
+  player.shop = safeShop(player, snapshot.shop ?? player.shop);
   player.shopLocked = Boolean(snapshot.shopLocked);
-  player.streak = Math.max(0, Number(snapshot.streak ?? player.streak));
-  player.losses = Math.max(0, Number(snapshot.losses ?? player.losses));
+  player.streak = clampInt(player.streak, 0, 99, 0);
+  player.losses = clampInt(player.losses, 0, 99, 0);
 }
 
 function requireRoom(code) {
@@ -327,8 +428,8 @@ function chooseStarter(room, player, packId) {
 
 function battleSlots(player) {
   return player.bench
-    .filter(Boolean)
-    .map((inst) => ({ speciesId: inst.speciesId, item: inst.item ?? null, move: inst.move ?? null }));
+    .map((inst, idx) => inst ? ({ speciesId: inst.speciesId, item: inst.item ?? null, move: inst.move ?? null, boardIdx: idx }) : null)
+    .filter(Boolean);
 }
 
 function dominantType(player) {
@@ -343,6 +444,7 @@ function dominantType(player) {
 }
 
 function duelTrainer(room, enemy, label = 'Rival') {
+  const teamSlots = battleSlots(enemy);
   return {
     round: room.round,
     name: enemy?.name ?? 'Rival',
@@ -350,6 +452,7 @@ function duelTrainer(room, enemy, label = 'Rival') {
     theme: dominantType(enemy),
     tagline: `${label} · HP ${enemy?.hp ?? STARTING_HP}/${STARTING_HP}`,
     team: (enemy?.bench ?? []).filter(Boolean).map((inst) => inst.speciesId),
+    teamSlots,
     rule: { id: 'rival_link_online', name: 'Rival Link Online', text: `Sala ${room.code} · ronda ${room.round}/${room.maxRounds}.` },
   };
 }
@@ -360,7 +463,7 @@ function rivalDamage(round, survivors) {
 
 function incomeFor(player, resultKey, round, itemBonus = 0) {
   const base = 4 + Math.floor((round + 1) / 3);
-  const interest = Math.min(3, Math.floor(player.gold / 5));
+  const interest = Math.min(4, Math.floor(player.gold / 5));
   const winBonus = resultKey === 'win' ? 1 : resultKey === 'draw' ? 1 : 0;
   const comebackBonus = resultKey === 'lose' ? 2 : 0;
   const streakBonus = resultKey === 'win' ? Math.min(2, Math.max(0, player.streak - 1)) : 0;
@@ -533,10 +636,11 @@ function maybeAdvanceRound(room) {
   }
   room.round += 1;
   alivePlayers(room).forEach((player) => {
+    const lockedShop = player.shopLocked ? player.shop : [];
     player.ready = false;
     player.battleSeen = false;
     player.nextReady = false;
-    player.shop = createShop(room, player);
+    player.shop = createShop(room, player, lockedShop, player.shopLocked);
     player.shopLocked = false;
   });
   room.status = 'prep';
@@ -633,14 +737,21 @@ async function handle(req, res) {
     }
 
     if (req.method === 'POST' && parts[3] === 'snapshot') {
+      if (room.status !== 'prep') throw Object.assign(new Error('not-prep'), { status: 409 });
+      if (player.hp <= 0) throw Object.assign(new Error('player-eliminated'), { status: 409 });
       applySnapshot(player, body.snapshot);
       touch(room);
       return json(res, 200, { ok: true, room: publicRoom(room) });
     }
 
     if (req.method === 'POST' && parts[3] === 'ready') {
-      if (room.status !== 'prep') throw Object.assign(new Error('not-prep'), { status: 409 });
       if (player.hp <= 0) throw Object.assign(new Error('player-eliminated'), { status: 409 });
+      if (room.status !== 'prep') {
+        if (player.ready && ['battle', 'result', 'finished'].includes(room.status)) {
+          return json(res, 200, { ok: true, room: publicRoom(room) });
+        }
+        throw Object.assign(new Error('not-prep'), { status: 409 });
+      }
       applySnapshot(player, body.snapshot);
       player.ready = true;
       if (alivePlayers(room).every((p) => p.ready) && room.status === 'prep') resolveBattle(room);
@@ -649,6 +760,7 @@ async function handle(req, res) {
     }
 
     if (req.method === 'POST' && parts[3] === 'battle-seen') {
+      if (!['battle', 'result'].includes(room.status)) throw Object.assign(new Error('not-battle'), { status: 409 });
       player.battleSeen = true;
       if (room.status === 'battle' && battleSeenComplete(room)) room.status = 'result';
       touch(room);
@@ -656,6 +768,9 @@ async function handle(req, res) {
     }
 
     if (req.method === 'POST' && parts[3] === 'next') {
+      if (room.status === 'finished') return json(res, 200, { ok: true, room: publicRoom(room) });
+      if (room.status !== 'result') throw Object.assign(new Error('not-result'), { status: 409 });
+      if (player.hp <= 0) throw Object.assign(new Error('player-eliminated'), { status: 409 });
       player.nextReady = true;
       maybeAdvanceRound(room);
       touch(room);
@@ -677,5 +792,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Rival Link server listening on http://0.0.0.0:${PORT}`);
-  if (SERVE_CLIENT) console.log(`Serving Pokechess client from ${DIST_DIR}`);
+  if (SERVE_CLIENT) console.log(`Serving Poké Autobattler client from ${DIST_DIR}`);
 });
